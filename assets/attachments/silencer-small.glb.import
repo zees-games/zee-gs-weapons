@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://cat2o2fpwhtk"
-path="res://.godot/imported/silencer-small.glb-f10bf4f6810e1423d601ab11d01bda0c.scn"
+path="res://.godot/imported/silencer-small.glb-2a6aa55229626668f1b2e2e844a00623.scn"
 
 [deps]
 
 source_file="res://assets/attachments/silencer-small.glb"
-dest_files=["res://.godot/imported/silencer-small.glb-f10bf4f6810e1423d601ab11d01bda0c.scn"]
+dest_files=["res://.godot/imported/silencer-small.glb-2a6aa55229626668f1b2e2e844a00623.scn"]
 
 [params]
 

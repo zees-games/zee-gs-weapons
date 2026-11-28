@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://6hhyyqhdh6gc"
-path="res://.godot/imported/clip-small.glb-dd4cdf5c631e93572fc3633832507e51.scn"
+path="res://.godot/imported/clip-small.glb-18cb2f0c1a1bd356570b7c07e0f61426.scn"
 
 [deps]
 
 source_file="res://assets/attachments/clip-small.glb"
-dest_files=["res://.godot/imported/clip-small.glb-dd4cdf5c631e93572fc3633832507e51.scn"]
+dest_files=["res://.godot/imported/clip-small.glb-18cb2f0c1a1bd356570b7c07e0f61426.scn"]
 
 [params]
 

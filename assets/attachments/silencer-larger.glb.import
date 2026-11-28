@@ -4,12 +4,12 @@ importer="scene"
 importer_version=1
 type="PackedScene"
 uid="uid://dmokcpnvihw6i"
-path="res://.godot/imported/silencer-larger.glb-c0e41933de3255897df929b5d6d231b2.scn"
+path="res://.godot/imported/silencer-larger.glb-c15ee18b8620779ccb9b6e1091a0c5f5.scn"
 
 [deps]
 
 source_file="res://assets/attachments/silencer-larger.glb"
-dest_files=["res://.godot/imported/silencer-larger.glb-c0e41933de3255897df929b5d6d231b2.scn"]
+dest_files=["res://.godot/imported/silencer-larger.glb-c15ee18b8620779ccb9b6e1091a0c5f5.scn"]
 
 [params]
 
