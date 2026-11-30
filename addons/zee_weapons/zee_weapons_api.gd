@@ -29,5 +29,6 @@ extends RefCounted
 ## 8: [method ZeeWeaponViewWarm.start_for] (the whole warm in one call when a game builds its
 ## camera) and [method ZeeViewModel.prewarm_items]; the warm hands each built view's materials to
 ## the gate's `warm_up`, so their shaders compile under the cover.
-const LEVEL := 8
+## 9: [method ZeeWeaponsStatics.release] (a quitting process or a suite drops the views' static caches).
+const LEVEL := 9
 const OLDEST := 1
