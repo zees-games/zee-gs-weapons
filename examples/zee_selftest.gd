@@ -482,6 +482,29 @@ func _aim_marked_sights() -> void:
 	_check("and a model without marks has none", (sight_script.from_marks(body, body, Vector3.BACK) as Dictionary).is_empty())
 	marked_gun.queue_free()
 	_aim_own_sights()
+	_view_warm()
+
+
+## ZeeWeaponViewWarm picks each distinct model once and never starts where it would draw nothing.
+func _view_warm() -> void:
+	var ids: Array = []
+	for art: ZeeWeaponArt in ZeeWeaponArtTable.all():
+		ids.append(art.id)
+	ids.append(&"no_such_weapon")
+	var arts := ZeeWeaponViewWarm.arts_for(ids + ids)
+	var models := {}
+	var distinct := true
+	for art: ZeeWeaponArt in arts:
+		distinct = distinct and art.has_model() and not models.has(art.model_path)
+		models[art.model_path] = true
+	_check("the view warm builds each distinct model once (%d of %d weapons)" % [arts.size(), ids.size() - 1], distinct and not arts.is_empty())
+	var warm := ZeeWeaponViewWarm.new()
+	var cam := Camera3D.new()
+	var live := ZeeViewModel.new()
+	_check("and does not start headless or without a gate", not warm.begin(null, cam, live, arts) and not ZeeWeaponViewWarm.wanted(null))
+	warm.free()
+	cam.free()
+	live.free()
 
 
 ## A gun from boxes along -Z: a receiver, with rear sight parts and a front post as `[centre, size]` pairs.
@@ -521,6 +544,15 @@ func _aim_own_sights() -> void:
 	_check("a ring round a post: the line runs through the ring onto the post's tip (%s)" % str(b),
 		b.get("kind", "") == "aperture" and b.get("post", false) and absf((b.front as Vector3).y - 0.045) < 0.001)
 	_check("and a gun with neither has no sight of its own", (own.measure(plain, plain, Vector3.FORWARD, -0.1) as Dictionary).is_empty())
+	# The banded sweep finds the same hit at every height as asking each height of every segment.
+	var corners: PackedVector3Array = own._corners(ringed, ringed)
+	var segs: PackedVector4Array = own._slice(corners, Vector3.FORWARD, Vector3.UP.cross(Vector3.FORWARD).normalized(), 0.0)
+	var swept: PackedFloat32Array = own._sweep(segs, 0.0675, 0.0002)
+	var same := segs.size() > 0
+	for i in swept.size():
+		if swept[i] != float(own._first_hit(segs, 0.0675 - 0.0002 * (i + 0.5))):
+			same = false
+	_check("the banded sweep matches the per-height walk (%d segments)" % segs.size(), same)
 	plain.queue_free()
 	ringed.queue_free()
 

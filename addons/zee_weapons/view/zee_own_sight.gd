@@ -41,30 +41,29 @@ static func measure(weapon: Node, space: Node3D, forward: Vector3, rear_t: float
 ## The sweep: `{kind, y, s, front_t, back_t}` in the forward/side/up frame, or `{}`.
 static func _profile(weapon: Node, space: Node3D, f: Vector3) -> Dictionary:
 	var side := Vector3.UP.cross(f).normalized()
-	var triangles := IronSight.triangles_of(weapon, space)
-	if triangles.is_empty():
+	var corners := _corners(weapon, space)
+	if corners.is_empty():
 		return {}
 	var t_min := INF
 	var t_max := -INF
 	var s_min := INF
 	var s_max := -INF
 	var y_max := -INF
-	for tri: Dictionary in triangles:
-		for p: Vector3 in [tri.a, tri.b, tri.c]:
-			t_min = minf(t_min, p.dot(f))
-			t_max = maxf(t_max, p.dot(f))
-			s_min = minf(s_min, p.dot(side))
-			s_max = maxf(s_max, p.dot(side))
-			y_max = maxf(y_max, p.y)
+	for p: Vector3 in corners:
+		var pt := p.dot(f)
+		var ps := p.dot(side)
+		t_min = minf(t_min, pt)
+		t_max = maxf(t_max, pt)
+		s_min = minf(s_min, ps)
+		s_max = maxf(s_max, ps)
+		y_max = maxf(y_max, p.y)
 	var length := t_max - t_min
 	if length <= 0.0:
 		return {}
 	var centre := (s_min + s_max) * 0.5
-	var segments := _slice(triangles, f, side, centre)
+	var segments := _slice(corners, f, side, centre)
 	var dy := SWEEP_DEPTH * length / STEPS
-	var hits := PackedFloat32Array()
-	for i in STEPS:
-		hits.append(_first_hit(segments, y_max - dy * (i + 0.5)))
+	var hits := _sweep(segments, y_max, dy)
 	var top := 0
 	while top < STEPS and hits[top] == INF:
 		top += 1
@@ -106,15 +105,15 @@ static func _band(hits: PackedFloat32Array, top: int, past: float, depth: float)
 	return PackedInt32Array()
 
 
-## The mesh cut by the vertical plane at [param s] along [param side]: segments `(t1, y1, t2, y2)`.
-static func _slice(triangles: Array[Dictionary], f: Vector3, side: Vector3, s: float) -> PackedVector4Array:
+## The mesh cut by the vertical plane at [param s] along [param side]: segments `(t1, y1, t2, y2)`. [param corners] holds three points per triangle.
+static func _slice(corners: PackedVector3Array, f: Vector3, side: Vector3, s: float) -> PackedVector4Array:
 	var out := PackedVector4Array()
-	for tri: Dictionary in triangles:
-		var points: Array[Vector2] = []
-		var corners: Array = [tri.a, tri.b, tri.c]
+	var points: Array[Vector2] = []
+	for base in range(0, corners.size() - 2, 3):
+		points.clear()
 		for k in 3:
-			var a: Vector3 = corners[k]
-			var b: Vector3 = corners[(k + 1) % 3]
+			var a := corners[base + k]
+			var b := corners[base + (k + 1) % 3]
 			var sa := a.dot(side) - s
 			var sb := b.dot(side) - s
 			if sa * sb > 0.0 or sa == sb:
@@ -126,6 +125,41 @@ static func _slice(triangles: Array[Dictionary], f: Vector3, side: Vector3, s: f
 	return out
 
 
+## Every triangle's three corners of [param node]'s meshes in [param space], flat (the same triangles as [method IronSight.triangles_of], without a record each).
+static func _corners(node: Node, space: Node3D) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	var stack: Array[Node] = [node]
+	while not stack.is_empty():
+		var n: Node = stack.pop_back()
+		stack.append_array(n.get_children())
+		var mi := n as MeshInstance3D
+		if mi == null or mi.mesh == null:
+			continue
+		var to_space := Transform3D.IDENTITY
+		var walk: Node = mi
+		while walk != null and walk != space:
+			if walk is Node3D:
+				to_space = (walk as Node3D).transform * to_space
+			walk = walk.get_parent()
+		for surface in mi.mesh.get_surface_count():
+			if mi.mesh.surface_get_primitive_type(surface) != Mesh.PRIMITIVE_TRIANGLES:
+				continue
+			var arrays := mi.mesh.surface_get_arrays(surface)
+			if arrays.size() <= Mesh.ARRAY_INDEX or arrays[Mesh.ARRAY_VERTEX] == null:
+				continue
+			var verts: PackedVector3Array = to_space * (arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array)
+			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+			if index.is_empty():
+				out.append_array(verts.slice(0, verts.size() - verts.size() % 3))
+			else:
+				var whole := index.size() - index.size() % 3
+				var at := out.size()
+				out.resize(at + whole)
+				for i in whole:
+					out[at + i] = verts[index[i]]
+	return out
+
+
 ## The nearest-to-the-back point the slice has at height [param y], or INF.
 static func _first_hit(segments: PackedVector4Array, y: float) -> float:
 	var best := INF
@@ -134,3 +168,25 @@ static func _first_hit(segments: PackedVector4Array, y: float) -> float:
 			continue
 		best = minf(best, lerpf(seg.x, seg.z, (y - seg.y) / (seg.w - seg.y)))
 	return best
+
+
+## [method _first_hit] at each of the STEPS heights `y_max - dy * (i + 0.5)`, found by walking each segment over only the steps it spans
+## (same hits as asking every height of every segment, without the STEPS x segments product).
+static func _sweep(segments: PackedVector4Array, y_max: float, dy: float) -> PackedFloat32Array:
+	var hits := PackedFloat32Array()
+	hits.resize(STEPS)
+	hits.fill(INF)
+	for seg in segments:
+		if seg.y == seg.w:
+			continue
+		var y_lo := minf(seg.y, seg.w)
+		var y_hi := maxf(seg.y, seg.w)
+		# Heights fall as i grows: the first step at or under y_hi to the last at or over y_lo, one step wider each side for float rounding.
+		var first := maxi(0, int(ceil((y_max - y_hi) / dy - 0.5)) - 1)
+		var last := mini(STEPS - 1, int(floor((y_max - y_lo) / dy - 0.5)) + 1)
+		for i in range(first, last + 1):
+			var y := y_max - dy * (i + 0.5)
+			if (seg.y - y) * (seg.w - y) > 0.0:
+				continue
+			hits[i] = minf(hits[i], lerpf(seg.x, seg.z, (y - seg.y) / (seg.w - seg.y)))
+	return hits
