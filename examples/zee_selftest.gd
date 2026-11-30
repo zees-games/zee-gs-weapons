@@ -20,7 +20,7 @@ extends "res://examples/selftest/sections_anim.gd"
 ## Every check this suite makes. A script error aborts the section it is in, and a section
 ## that aborts after its last `_check` still counts as finished; only a total can see the
 ## checks that never ran. It was counted and compared with nothing until 2026-09-24.
-const CHECKS := 925
+const CHECKS := 926
 const IronSight := preload("res://addons/gs_weapon/view/gs_weapon_iron_sight.gd")
 const SightFit := preload("res://addons/zee_weapons/view/zee_sight_fit.gd")
 
@@ -524,6 +524,15 @@ func _view_warm() -> void:
 	plain._attach(RefCounted.new())
 	plain._build(arts[0])
 	_check("and a gate without warm_up is handed nothing", plain.handed == 0)
+	built._arts = arts
+	built._next = 1
+	built._report()
+	var progress: Script = built._progress
+	var reported := progress == null or (int(progress.call(&"done", ZeeWeaponViewWarm.PROGRESS_STAGE)) == 1
+		and int(progress.call(&"total", ZeeWeaponViewWarm.PROGRESS_STAGE)) == arts.size())
+	if progress != null:
+		progress.call(&"finish", ZeeWeaponViewWarm.PROGRESS_STAGE)
+	_check("the warm reports weapons built to GSLoadProgress where the core has it (%s)" % ("core 57+" if progress != null else "older core"), reported)
 	built.free()
 	plain.free()
 	spare.free()

@@ -2,10 +2,14 @@ class_name ZeeWeaponViewWarm
 extends Node
 ## Builds each weapon's first-person view once on a hidden spare view model under the loading cover, a few ms a frame,
 ## and hands its materials and meshes to the gate's `warm_up` so the Compatibility renderer compiles them under the cover.
-## Holds the gate's `weapons` reason until done. A game calls `ZeeWeaponViewWarm.start_for(gate, camera, ids)`.
+## Holds the gate's `weapons` reason until done and reports "N of M" weapons to GSLoadProgress where the core has it. A game calls `ZeeWeaponViewWarm.start_for(gate, camera, ids)`.
 
 const SLICE_MSEC := 8
 const HOLD := &"weapons"
+## GameSpice Core's [code]GSLoadProgress[/code] (API 57), loaded by path so this pack still runs on an older core.
+const PROGRESS_SCRIPT := "res://addons/gs_core/loading/gs_load_progress.gd"
+## Its stage for this warm (GSLoadProgress.WEAPONS: "Preparing weapons").
+const PROGRESS_STAGE := &"weapons"
 
 var _spare: ZeeViewModel = null
 var _arts: Array[ZeeWeaponArt] = []
@@ -33,6 +37,8 @@ var waits: int = 0
 var handed: int = 0
 ## True when the gate takes `warm_up(items)`: asked once at [method begin], not per weapon.
 var _gate_warms: bool = false
+## GSLoadProgress when the core has it, else null: the busy bar shows "N of M" weapons.
+var _progress: Script = null
 
 
 ## True where a warm is worth the frames: it draws nothing headless, and an open gate has no cover.
@@ -98,6 +104,7 @@ func begin(gate: Object, camera: Camera3D, live: ZeeViewModel, arts: Array[ZeeWe
 	if threaded:
 		_request_models()
 	_began_msec = Time.get_ticks_msec()
+	_report()
 	get_tree().process_frame.connect(_tick)
 	return true
 
@@ -153,6 +160,7 @@ func _tick() -> void:
 		_end()
 		return
 	var until := Time.get_ticks_msec() + int(_gate.call(&"slice_msec", _slice_msec))
+	var first := _next
 	while _next < _arts.size() and Time.get_ticks_msec() < until:
 		var art: ZeeWeaponArt = _arts[_next]
 		if not _ready_to_build(art):
@@ -169,11 +177,20 @@ func _tick() -> void:
 		built += 1
 	if _next >= _arts.size():
 		_end()
+	elif _next != first:
+		_report()
+
+
+## Tells GSLoadProgress how many weapons are built (nothing without it).
+func _report() -> void:
+	if _progress != null:
+		_progress.call(&"report", PROGRESS_STAGE, _next, _arts.size())
 
 
 func _attach(gate: Object) -> void:
 	_gate = gate
 	_gate_warms = gate != null and gate.has_method(&"warm_up")
+	_progress = load(PROGRESS_SCRIPT) as Script if ResourceLoader.exists(PROGRESS_SCRIPT) else null
 
 
 ## Builds [param art] on the spare and, where the gate draws extra items under its cover, hands it
@@ -199,6 +216,8 @@ func _end() -> void:
 	if is_instance_valid(_spare):
 		_spare.queue_free()
 	_spare = null
+	if _progress != null:
+		_progress.call(&"finish", PROGRESS_STAGE)
 	if _gate != null and is_instance_valid(_gate):
 		_gate.call(&"release", HOLD)
 	GSLog.info("zee_view_warm", "weapon views built", {"weapons": built, "frames": frames, "waits": waits, "handed": handed, "msec": Time.get_ticks_msec() - _began_msec,
