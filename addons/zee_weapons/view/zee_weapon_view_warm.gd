@@ -194,7 +194,7 @@ func _build(art: ZeeWeaponArt) -> void:
 	if not _gate_warms:
 		_spare.prewarm(art)
 		return
-	var items := _spare.prewarm_items(art)
+	var items: Array = _spare.prewarm_items(art)
 	if not items.is_empty():
 		handed += items.size()
 		_gate.call(&"warm_up", items)
