@@ -20,7 +20,7 @@ extends "res://examples/selftest/sections_anim.gd"
 ## Every check this suite makes. A script error aborts the section it is in, and a section
 ## that aborts after its last `_check` still counts as finished; only a total can see the
 ## checks that never ran. It was counted and compared with nothing until 2026-09-24.
-const CHECKS := 919
+const CHECKS := 925
 const IronSight := preload("res://addons/gs_weapon/view/gs_weapon_iron_sight.gd")
 const SightFit := preload("res://addons/zee_weapons/view/zee_sight_fit.gd")
 
@@ -503,6 +503,30 @@ func _view_warm() -> void:
 	var live := ZeeViewModel.new()
 	_check("and does not start headless or without a gate", not warm.begin(null, cam, live, arts) and not ZeeWeaponViewWarm.wanted(null))
 	warm.free()
+	_check("and the one-call start leaves nothing under the camera where it does not start",
+		not ZeeWeaponViewWarm.start_for(null, cam, ids) and cam.get_child_count() == 0)
+	var spare := ZeeViewModel.new()
+	spare.show_arms = false
+	add_child(spare)
+	var gate := WarmGate.new()
+	var built := ZeeWeaponViewWarm.new()
+	built._spare = spare
+	built._attach(gate)
+	built._build(arts[0])
+	var materials := 0
+	for item: Variant in gate.items:
+		if item is Material:
+			materials += 1
+	_check("each built view hands its materials to the gate's warm_up (%d items, %d materials)" % [built.handed, materials],
+		materials > 0 and built.handed == gate.items.size() and spare.equipped() == &"")
+	var plain := ZeeWeaponViewWarm.new()
+	plain._spare = spare
+	plain._attach(RefCounted.new())
+	plain._build(arts[0])
+	_check("and a gate without warm_up is handed nothing", plain.handed == 0)
+	built.free()
+	plain.free()
+	spare.free()
 	cam.free()
 	live.free()
 
@@ -696,3 +720,10 @@ func _previews() -> void:
 	_end()
 
 
+## A load gate's `warm_up`, recording what it is handed.
+class WarmGate:
+	extends RefCounted
+	var items: Array = []
+
+	func warm_up(more: Array) -> void:
+		items.append_array(more)

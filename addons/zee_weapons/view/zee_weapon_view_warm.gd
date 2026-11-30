@@ -4,9 +4,14 @@ extends Node
 ## cover, a few milliseconds a frame, so the first draw of each gun in play neither loads its model
 ## nor makes its materials and sight fit mid-fight. Holds the load gate's `weapons` reason until done.
 ##
-## A game adds one under its client and calls [method begin] once its live view model and camera
-## exist: `ZeeWeaponViewWarm.new().begin(gate, camera, view_model, ZeeWeaponViewWarm.arts_for(ids), threaded)`.
-## The gate is any object with `is_open`, `hold`, `release` and `slice_msec` (GSLoadGate).
+## Building a view loads its model and makes its materials, but draws nothing, and the Compatibility
+## renderer compiles each shader on its first draw. So each built view's materials and meshes go to
+## the gate's `warm_up` (when it has one), which draws them once under the cover.
+##
+## A game calls [method start_for] once it has built its camera:
+## `ZeeWeaponViewWarm.start_for(gate, camera, ids)` (pass the live view model when there is one).
+## The gate is any object with `is_open`, `hold`, `release` and `slice_msec` (GSLoadGate), and
+## optionally `warm_up(items)`.
 
 const SLICE_MSEC := 8
 const HOLD := &"weapons"
@@ -33,11 +38,33 @@ var _pending: Dictionary = {}
 var _held: Array[Resource] = []
 ## Frames spent waiting on a thread load rather than building.
 var waits: int = 0
+## Materials and meshes handed to the gate's `warm_up`, counted across weapons.
+var handed: int = 0
+## True when the gate takes `warm_up(items)`: asked once at [method begin], not per weapon.
+var _gate_warms: bool = false
 
 
 ## True where a warm is worth the frames: it draws nothing headless, and an open gate has no cover.
 static func wanted(gate: Object) -> bool:
 	return gate != null and not GSPlatform.is_headless() and not bool(gate.call(&"is_open"))
+
+
+## The whole start, for a game that has just built its camera: warms [param ids]' views under
+## [param camera] on a spare that copies [param live]'s look (a fresh [ZeeViewModel], what a first
+## arming builds, when null). Threaded where the loader's threads are usable. False when it did not
+## start (headless, no cover, nothing to build); nothing is then left under the camera.
+static func start_for(gate: Object, camera: Camera3D, ids: Array, live: ZeeViewModel = null) -> bool:
+	if not wanted(gate) or camera == null:
+		return false
+	var look := live if live != null and is_instance_valid(live) else ZeeViewModel.new()
+	var warm := ZeeWeaponViewWarm.new()
+	warm.name = "WeaponViewWarm"
+	var begun := warm.begin(gate, camera, look, arts_for(ids), GSLoadBudget.loader_threads_usable())
+	if not begun:
+		warm.free()
+	if look != live:
+		look.free()
+	return begun
 
 
 ## One art for each weapon id that has a model, each distinct model once.
@@ -63,7 +90,7 @@ func begin(gate: Object, camera: Camera3D, live: ZeeViewModel, arts: Array[ZeeWe
 	if not is_inside_tree():
 		camera.add_child(self)
 	_arts = arts
-	_gate = gate
+	_attach(gate)
 	_slice_msec = maxi(1, slice_msec)
 	_spare = ZeeViewModel.new()
 	_spare.name = "WeaponViewWarm"
@@ -144,7 +171,7 @@ func _tick() -> void:
 			waits += 1
 			break
 		var t0 := Time.get_ticks_msec()
-		_spare.prewarm(art)
+		_build(art)
 		var took := Time.get_ticks_msec() - t0
 		build_msec += took
 		if took > _worst_msec:
@@ -154,6 +181,23 @@ func _tick() -> void:
 		built += 1
 	if _next >= _arts.size():
 		_end()
+
+
+func _attach(gate: Object) -> void:
+	_gate = gate
+	_gate_warms = gate != null and gate.has_method(&"warm_up")
+
+
+## Builds [param art] on the spare and, where the gate draws extra items under its cover, hands it
+## what the built view draws, so those shaders compile there rather than on the first draw in play.
+func _build(art: ZeeWeaponArt) -> void:
+	if not _gate_warms:
+		_spare.prewarm(art)
+		return
+	var items := _spare.prewarm_items(art)
+	if not items.is_empty():
+		handed += items.size()
+		_gate.call(&"warm_up", items)
 
 
 func _end() -> void:
@@ -169,6 +213,6 @@ func _end() -> void:
 	_spare = null
 	if _gate != null and is_instance_valid(_gate):
 		_gate.call(&"release", HOLD)
-	GSLog.info("zee_view_warm", "weapon views built", {"weapons": built, "frames": frames, "waits": waits, "msec": Time.get_ticks_msec() - _began_msec,
+	GSLog.info("zee_view_warm", "weapon views built", {"weapons": built, "frames": frames, "waits": waits, "handed": handed, "msec": Time.get_ticks_msec() - _began_msec,
 		"build_msec": build_msec, "worst_msec": _worst_msec, "worst": _worst_id})
 	queue_free()

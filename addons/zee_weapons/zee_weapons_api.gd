@@ -26,5 +26,8 @@ extends RefCounted
 ## [method ZeeModelCache.resolve]. The sync tool is `tools/sync-art.sh`.
 ## 7: [ZeeWeaponViewWarm] (`arts_for(ids)`, `begin(gate, camera, live, arts, threaded, slice_msec)`):
 ## every game's weapon views built under the loading cover, moved out of Zombie Zone.
-const LEVEL := 7
+## 8: [method ZeeWeaponViewWarm.start_for] (the whole warm in one call when a game builds its
+## camera) and [method ZeeViewModel.prewarm_items]; the warm hands each built view's materials to
+## the gate's `warm_up`, so their shaders compile under the cover.
+const LEVEL := 8
 const OLDEST := 1

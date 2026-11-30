@@ -714,13 +714,30 @@ func _measure_muzzle(art: ZeeWeaponArt) -> Vector3:
 ## its materials made and its hand spans measured before the weapon is first drawn in play.
 ## Call it on a spare view model under a loading cover, one weapon a frame.
 func prewarm(art: ZeeWeaponArt) -> void:
+	var _items := _prewarm(art, false)
+
+
+## As [method prewarm], and returns the materials and meshes the built view draws (the weapon,
+## its magazine and sight, and the reload parts the first time), for a load gate's `warm_up`:
+## built is not drawn, and the Compatibility renderer compiles each shader on its first draw.
+func prewarm_items(art: ZeeWeaponArt) -> Array:
+	return _prewarm(art, true)
+
+
+func _prewarm(art: ZeeWeaponArt, collect: bool) -> Array:
+	var out: Array = []
 	var _r := equip(art)
+	if collect:
+		var _c := GSRenderWarmup.collect(self, out)
 	clear()
 	if not _parts_warmed:
 		_parts_warmed = true
 		for node in ReloadParts.build_all():
 			_set_on_top(node)
+			if collect:
+				var _p := GSRenderWarmup.collect(node, out)
 			node.free()
+	return out
 
 
 func _clear_models() -> void:
