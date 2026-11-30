@@ -1,17 +1,8 @@
 class_name ZeeWeaponViewWarm
 extends Node
-## Builds each weapon's first-person view once on a spare, hidden view model under the loading
-## cover, a few milliseconds a frame, so the first draw of each gun in play neither loads its model
-## nor makes its materials and sight fit mid-fight. Holds the load gate's `weapons` reason until done.
-##
-## Building a view loads its model and makes its materials, but draws nothing, and the Compatibility
-## renderer compiles each shader on its first draw. So each built view's materials and meshes go to
-## the gate's `warm_up` (when it has one), which draws them once under the cover.
-##
-## A game calls [method start_for] once it has built its camera:
-## `ZeeWeaponViewWarm.start_for(gate, camera, ids)` (pass the live view model when there is one).
-## The gate is any object with `is_open`, `hold`, `release` and `slice_msec` (GSLoadGate), and
-## optionally `warm_up(items)`.
+## Builds each weapon's first-person view once on a hidden spare view model under the loading cover, a few ms a frame,
+## and hands its materials and meshes to the gate's `warm_up` so the Compatibility renderer compiles them under the cover.
+## Holds the gate's `weapons` reason until done. A game calls `ZeeWeaponViewWarm.start_for(gate, camera, ids)`.
 
 const SLICE_MSEC := 8
 const HOLD := &"weapons"
@@ -49,10 +40,9 @@ static func wanted(gate: Object) -> bool:
 	return gate != null and not GSPlatform.is_headless() and not bool(gate.call(&"is_open"))
 
 
-## The whole start, for a game that has just built its camera: warms [param ids]' views under
-## [param camera] on a spare that copies [param live]'s look (a fresh [ZeeViewModel], what a first
-## arming builds, when null). Threaded where the loader's threads are usable. False when it did not
-## start (headless, no cover, nothing to build); nothing is then left under the camera.
+## The whole start once a game has built its camera: warms [param ids]' views under [param camera] on a spare copying
+## [param live]'s look (a fresh [ZeeViewModel] when null), threaded when the loader's threads are usable. False when it
+## did not start (headless, no cover, nothing to build); nothing is then left under the camera.
 static func start_for(gate: Object, camera: Camera3D, ids: Array, live: ZeeViewModel = null) -> bool:
 	if not wanted(gate) or camera == null:
 		return false
@@ -79,11 +69,9 @@ static func arts_for(ids: Array) -> Array[ZeeWeaponArt]:
 	return out
 
 
-## Starts on [param camera] with a spare made like [param live], building [param arts]. With
-## [param threaded] the model files are read on the loader's threads first (pass
-## `GSLoadBudget.loader_threads_usable()`); without, each equip loads in place. [param slice_msec]
-## is the per-frame budget while the gate's cover is down (the gate widens it under the cover).
-## False when there is nothing to do; the node is then still the caller's to free.
+## Starts on [param camera] with a spare like [param live], building [param arts]; [param threaded] reads the models on
+## the loader's threads first (`GSLoadBudget.loader_threads_usable()`). [param slice_msec] is the per-frame budget while
+## the cover is down. False when there is nothing to do; the node is then still the caller's to free.
 func begin(gate: Object, camera: Camera3D, live: ZeeViewModel, arts: Array[ZeeWeaponArt], threaded: bool = true, slice_msec: int = SLICE_MSEC) -> bool:
 	if not wanted(gate) or camera == null or live == null or arts.is_empty():
 		return false

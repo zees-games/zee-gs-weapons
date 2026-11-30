@@ -1,10 +1,9 @@
 class_name ZeeAnimBake
 extends RefCounted
 
-## Samples a weapon's procedural first-person motion into keyframed tracks, from the code the game runs: a real ZeeViewModel is driven through each clip (fire or swing, reload, draw,
-## holster, inspect, aim, idle sway) at a fixed 60 fps and every drawn part's transform is read back each frame; no number is copied. Used by tools/export_anim_tracks.gd (Nightly's viewer) and the suite.
-## Space: the view model's own (no hands lens, hands_fov 0), metres, -Z forward; the viewer applies the lens itself.
-## The sidecar format is Nightly's version 1 (see the pack's docs/testing.md). The magazine's own model gets a sidecar of its own: [method split].
+## Samples a weapon's procedural first-person motion into keyframed tracks by driving a real ZeeViewModel through each clip
+## at 60 fps and reading every drawn part's transform back (view-model space, metres, -Z forward; no hands lens). Writes
+## Nightly's version 1 sidecar (docs/testing.md); the magazine model gets its own: [method split].
 
 const Sidecar := preload("res://addons/gs_weapon/view/gs_weapon_anim_sidecar.gd")
 const FPS := Sidecar.FPS

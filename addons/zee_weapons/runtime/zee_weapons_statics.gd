@@ -1,11 +1,9 @@
 class_name ZeeWeaponsStatics
 extends RefCounted
 
-## Releases the static caches the weapon views hold (models, baked sounds, shared materials and meshes, measured
-## sight parts, the wall-slam sweep shapes), for a process about to quit or a game unmounting the weapons for good.
-## Static vars are not cleared before Godot's exit check, so a cache that held a gun's meshes otherwise ends a suite
-## with "resources still in use at exit" for every script and import it reaches. Registered sources, dressers and
-## pack config stay: they are what a game set up, not what a view built. Every cache refills on the next use.
+## Releases the static caches the weapon views build (models, sounds, materials, meshes, sight parts, sweep shapes) before
+## quit or a final unmount: Godot's exit check runs before statics clear, so a held cache leaks every resource it reaches.
+## What a game set up (sources, dressers, pack config) stays; every cache refills on next use.
 
 const ShotFxMaterials := preload("../view/zee_shot_fx_materials.gd")
 const ViewModelMaterials := preload("../view/zee_view_model_materials.gd")
@@ -15,6 +13,7 @@ const SightFit := preload("../view/zee_sight_fit.gd")
 const GloveMesh := preload("../view/zee_glove_mesh.gd")
 const OwnSight := preload("../view/zee_own_sight.gd")
 const SightCut := preload("../view/zee_sight_cut.gd")
+const WallSlam := preload("../view/zee_wall_slam.gd")
 
 
 static func release() -> void:
@@ -23,10 +22,7 @@ static func release() -> void:
 	ZeeWeaponArtTable._table = {}
 	ZeeRiggedArm._noise_cache.clear()
 	ZeeViewModel._parts_warmed = false
-	ZeeWallSlam._sweep_q = null
-	ZeeWallSlam._sweep_probe = null
-	ZeeWallSlam._sweep_sphere = null
-	ZeeWallSlam._skipped.clear()
+	WallSlam.release_statics()
 	ShotFxMaterials._tracer_material = null
 	ShotFxMaterials._beam_material = null
 	ShotFxMaterials._flash_material = null

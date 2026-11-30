@@ -1,13 +1,7 @@
 extends SceneTree
-## HUD / catalogue icons from the real models: each glb, whole, three-quarter view, transparent background,
-## fitted to a square and saved as <out dir>/<glb stem>.png (128 px by default).
-##
-##   xvfb-run godot --path . --script tools/render_icons.gd -- <out dir> [--size=128] <glb path>...
-##   xvfb-run godot --path . --script tools/render_icons.gd -- <out dir> --list=<text file, one glb path per line>
-##
-## Paths may be absolute or res://; the glb is read from disk (no import needed), so any pack or game can be rendered from
-## this one project. The model's longest horizontal side is turned to run across the picture; nothing else is guessed.
-## Nightly finds the files by stem (the source config's `icons` globs), so keep the glb's file name.
+## HUD / catalogue icons from the real glbs (three-quarter view, transparent, square, <out dir>/<glb stem>.png, 128 px):
+##   xvfb-run godot --path . --script tools/render_icons.gd -- <out dir> [--size=128] [--list=<file>] <glb path>...
+## Glbs are read from disk (absolute or res://, no import). Nightly finds icons by glb stem, so keep the file name.
 
 const BIG := 512
 

@@ -178,6 +178,14 @@ static var _sweep_q: PhysicsShapeQueryParameters3D
 static var _sweep_probe: PhysicsShapeQueryParameters3D
 
 
+## Drops the sweep shapes and the exclude list (ZeeWeaponsStatics.release); the next sweep makes them again.
+static func release_statics() -> void:
+	_sweep_q = null
+	_sweep_probe = null
+	_sweep_sphere = null
+	_skipped.clear()
+
+
 ## A sphere of [param radius] swept from [param from] along [param dir]: `{distance, normal}` to the surface it stops against
 ## (INF and zero for none). The gun has thickness, so a wall its tip would miss by a hair still catches its body.
 static func _sweep(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vector3, length: float, radius: float, mask: int,

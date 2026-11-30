@@ -24,11 +24,16 @@ extends RefCounted
 ## 6: [method ZeeWeaponArtTable.model_paths] (the one list of art files a game vendors),
 ## [constant ZeeWeaponArtTable.ARMS_MODEL], and `validate_models(with_arms)` resolving through
 ## [method ZeeModelCache.resolve]. The sync tool is `tools/sync-art.sh`.
+
 ## 7: [ZeeWeaponViewWarm] (`arts_for(ids)`, `begin(gate, camera, live, arts, threaded, slice_msec)`):
 ## every game's weapon views built under the loading cover, moved out of Zombie Zone.
+
 ## 8: [method ZeeWeaponViewWarm.start_for] (the whole warm in one call when a game builds its
 ## camera) and [method ZeeViewModel.prewarm_items]; the warm hands each built view's materials to
 ## the gate's `warm_up`, so their shaders compile under the cover.
+
 ## 9: [method ZeeWeaponsStatics.release] (a quitting process or a suite drops the views' static caches).
-const LEVEL := 9
+
+## 10: [method ZeeWallSlam.release_statics] (the sweep shapes, released through [ZeeWeaponsStatics]).
+const LEVEL := 10
 const OLDEST := 1

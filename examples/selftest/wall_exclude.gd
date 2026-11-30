@@ -1,9 +1,7 @@
 extends RefCounted
 
-## The suite's wall-exclude section: the wall probes step over the bodies they mean to skip and find the wall behind.
-## A query's `exclude` getter returns a copy, so `query.exclude.append(rid)` once changed nothing: every probe below
-## stopped on (or gave up at) the first body in its way, and the held gun's probe read its carrier as a wall.
-## Reports through the suite's `_begin`, `_check` and `_end`.
+## The suite's wall-exclude section: the wall probes step over the bodies they mean to skip and find the wall behind
+## (a query's `exclude` getter returns a copy, so appending to it changes nothing). Reports through `_begin`/`_check`/`_end`.
 
 const MASK := 1
 const WallRay := preload("res://addons/zee_weapons/view/zee_world_wall_ray.gd")

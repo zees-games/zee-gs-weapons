@@ -170,7 +170,7 @@ static func _first_hit(segments: PackedVector4Array, y: float) -> float:
 	return best
 
 
-## [method _first_hit] at each of the STEPS heights `y_max - dy * (i + 0.5)`, found by walking each segment over only the steps it spans
+## [method _first_hit] at each of the STEPS heights `y_max - dy * (i + 0.5)`, by walking each segment over only the steps it spans
 ## (same hits as asking every height of every segment, without the STEPS x segments product).
 static func _sweep(segments: PackedVector4Array, y_max: float, dy: float) -> PackedFloat32Array:
 	var hits := PackedFloat32Array()
