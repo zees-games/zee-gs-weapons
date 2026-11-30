@@ -12,7 +12,7 @@ The weapons plug into [gs-weapon](https://github.com/gamespice-platform/weapon) 
 
 The pack has its own headless test suite, but little of it has been in front of real players. Please report anything you run into.
 
-![the whole pack](docs/rack.png)
+![the whole pack](https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/rack.png)
 
 | Slot | Weapons |
 | --- | --- |
