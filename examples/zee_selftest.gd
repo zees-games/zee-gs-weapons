@@ -20,7 +20,7 @@ extends "res://examples/selftest/sections_anim.gd"
 ## Every check this suite makes. A script error aborts the section it is in, and a section
 ## that aborts after its last `_check` still counts as finished; only a total can see the
 ## checks that never ran. It was counted and compared with nothing until 2026-09-24.
-const CHECKS := 948
+const CHECKS := 949
 const IronSight := preload("res://addons/gs_weapon/view/gs_weapon_iron_sight.gd")
 const SightFit := preload("res://addons/zee_weapons/view/zee_sight_fit.gd")
 
@@ -614,6 +614,15 @@ func _view_warm_split(ids: Array) -> void:
 	warm._play_tick()
 	_check("a weapon the player equipped first is not built again (promoted %d, built %d)" % [warm.promoted, warm.later_built],
 		warm.promoted == 1 and warm.later_built == 0 and warm.is_queued_for_deletion())
+	var reader := ZeeWeaponViewWarm.new()
+	add_child(reader)
+	reader._attach(gate)
+	reader._arts = one
+	reader._play_tick()
+	_check("with play_build off a view left for play is only read into the model cache (cached %d, built %d)" % [reader.later_cached, reader.later_built],
+		not ZeeWeaponViewWarm.play_build and reader.later_cached >= 1 and reader.later_built == 0
+		and ZeeModelCache._scenes.has(later[0].model_path))
+	reader.queue_free()
 
 
 ## A gun from boxes along -Z: a receiver, with rear sight parts and a front post as `[centre, size]` pairs.

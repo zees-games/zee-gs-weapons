@@ -3,9 +3,10 @@ extends Node
 ## Builds each weapon's first-person view once on a hidden spare view model under the loading cover, a few ms a frame,
 ## and hands its materials and meshes to the gate's `warm_up` so the Compatibility renderer compiles them under the cover.
 ## Holds the gate's `weapons` reason until done and reports "N of M" weapons to GSLoadProgress where the core has it. A game calls `ZeeWeaponViewWarm.start_for(gate, camera, ids)`.
-## With [method start_split] only the weapons a player holds hold the gate; the rest are built after it opens, one every
-## few frames, each drawn once by a small [GSRenderWarmup], and a weapon the player equips first is skipped
-## (`--cl_weapon_views_deferred=0` or [member deferred] false: everything before the gate, as before).
+## With [method start_split] only the weapons a player holds hold the gate; after it opens the rest have their files read on
+## the loader's threads into ZeeModelCache and are built at first equip ([member play_build] true: built in play instead,
+## one every few frames, each drawn once by a small [GSRenderWarmup]; a weapon the player equips first is skipped).
+## `--cl_weapon_views_deferred=0` or [member deferred] false: everything before the gate, as before.
 
 const SightFit := preload("zee_sight_fit.gd")
 const DEFER_ARG := "--cl_weapon_views_deferred="
@@ -19,6 +20,10 @@ static var play_slice_msec: float = 2.0
 static var play_gap_frames: int = 2
 ## Frames after the gate opens before the first build in play (the gate's own warm-up goes first).
 static var play_delay_frames: int = 60
+## True: the views left after the gate are built in play, each one a single 300-740 ms frame (staging02, 2026-12-01: 27 of them
+## in the first 15 s). False (default): play only reads their files on the loader's threads into ZeeModelCache, and the
+## first equip builds the view, so only weapons actually used cost a frame, and none of them a file read.
+static var play_build: bool = false
 const SLICE_MSEC := 8
 const HOLD := &"weapons"
 ## GameSpice Core's [code]GSLoadProgress[/code] (API 57), loaded by path so this pack still runs on an older core.
@@ -76,6 +81,8 @@ var _play_warm: GSRenderWarmup = null
 ## Weapons the gate was held for, weapons built in play, and later ones skipped because the player equipped them first.
 var held_built: int = 0
 var later_built: int = 0
+## Views left after the gate whose files were read and cached in play, not built ([member play_build] off).
+var later_cached: int = 0
 var promoted: int = 0
 var _held_msec: int = 0
 ## True when [method begin] was asked to read the files on the loader's threads.
@@ -351,6 +358,9 @@ func _play_tick() -> void:
 			waits += 1
 			return
 		_next += 1
+		if not play_build:
+			later_cached += ZeeModelCache.warm(_paths(art))
+			return
 		built += 1
 		later_built += 1
 	_timed_build(art)
@@ -459,5 +469,5 @@ func _end() -> void:
 	GSLog.info("zee_view_warm", "weapon views built", {"weapons": built, "frames": frames, "waits": waits, "handed": handed, "msec": Time.get_ticks_msec() - _began_msec,
 		"build_msec": build_msec, "worst_msec": _worst_msec, "worst": _worst_id,
 		"measured": measured, "worst_step_usec": _worst_step_usec,
-		"held": held_built, "held_msec": _held_msec, "later": later_built, "promoted": promoted})
+		"held": held_built, "held_msec": _held_msec, "later": later_built, "cached": later_cached, "promoted": promoted})
 	queue_free()
