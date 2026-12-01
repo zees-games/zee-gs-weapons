@@ -37,5 +37,8 @@ extends RefCounted
 ## 10: [method ZeeWallSlam.release_statics] (the sweep shapes, released through [ZeeWeaponsStatics]).
 ## 11: [ZeeHeldFigure] (`hold`, `fired`, `pose_of` and the game hooks): somebody else's person with the weapon
 ## they hold in the right hand, moved out of five games. It extends gs-player-char's [GSPlayerFigure] (API 53).
-const LEVEL := 11
+## 12: ZeeWeaponViewWarm steps the iron-sight measure as gs-weapon 62's `IronSight.measure_job` in the frame's leftover
+## budget instead of one 13-85 ms walk inside a build (zee_sight_fit.gd `defer_measure`, `take_deferred`, `store`;
+## `cl_sight_job`, default on, `--cl_sight_job=0` keeps the one-call walk). Older gs-weapon keeps the walk.
+const LEVEL := 12
 const OLDEST := 1

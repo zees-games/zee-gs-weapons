@@ -6,6 +6,12 @@ extends RefCounted
 const IronSight := preload("res://addons/gs_weapon/view/gs_weapon_iron_sight.gd")
 const OwnSight := preload("zee_own_sight.gd")
 const Cut := preload("zee_sight_cut.gd")
+const GSWeaponApi := preload("res://addons/gs_weapon/gs_weapon_api.gd")
+## gs-weapon's level with [code]IronSight.measure_job[/code] (called by name, so an older gs-weapon still parses).
+const IRON_JOB_LEVEL := 62
+## The cvar for [member sight_job]; off (`--cl_sight_job=0`) every measure is the one-call walk.
+const JOB_CVAR := &"cl_sight_job"
+const JOB_ARG := "--cl_sight_job="
 
 ## The front sight's glow: a small dot on the post's tip, its size in degrees from the ADS rule `sight_dot`, shown as the aim arrives.
 const DOT_COLOR := Color(0.75, 1.0, 0.35)
@@ -21,6 +27,13 @@ const RIM_SHARE := 0.07
 static var _parts: Dictionary = {}
 ## [method IronSight.measure]'s answers by what it reads (see [method measure]); never trimmed, like the cut cache.
 static var _measured: Dictionary = {}
+## True: while [member defer_measure] is set, an uncached measure starts gs-weapon's stepped job instead of walking in one call.
+static var sight_job: bool = _job_from_cmdline()
+## Set by [ZeeWeaponViewWarm] around a build: an uncached [method measure] then answers `{}` and leaves a job in
+## [member deferred] for the warm to step a slice a frame (the build is redone once it is stored).
+static var defer_measure: bool = false
+## `[key, job]` pairs started while [member defer_measure] was set, for [method take_deferred].
+static var deferred: Array = []
 
 
 ## `{line, aim, sight}` for [param art] on [param weapon] under [param holder] (`sight` a node to add under the holder, or
@@ -71,8 +84,32 @@ static func fit(art: ZeeWeaponArt, weapon: Node3D, holder: Node3D, dressed_line:
 static func measure(weapon: Node, holder: Node3D, forward: Vector3) -> Dictionary:
 	var key := _measure_key(weapon, holder, forward)
 	if not _measured.has(key):
+		if defer_measure and job_ready():
+			var iron: Script = IronSight
+			var job: RefCounted = iron.call(&"measure_job", weapon, holder, forward)
+			# The first step reads the mesh now, while the nodes stand; the walk goes on in later frames.
+			var _done: bool = job.call(&"step", 0)
+			deferred.append([key, job])
+			return {}
 		_measured[key] = IronSight.measure(weapon, holder, forward)
 	return (_measured[key] as Dictionary).duplicate(true)
+
+
+## True when measures may be stepped: [member sight_job] is on and gs-weapon has [code]IronSight.measure_job[/code].
+static func job_ready() -> bool:
+	return sight_job and GSWeaponApi.LEVEL >= IRON_JOB_LEVEL
+
+
+## The `[key, job]` pairs left by deferred measures, handed over and cleared.
+static func take_deferred() -> Array:
+	var out := deferred
+	deferred = []
+	return out
+
+
+## Stores a finished job's answer under [param key], as a one-call [method measure] would have.
+static func store(key: Array, job: RefCounted) -> void:
+	_measured[key] = job.get(&"result")
 
 
 ## The inputs of [method IronSight.measure], in the order its walk visits the meshes.
@@ -286,3 +323,10 @@ static func sharpen(material: BaseMaterial3D) -> void:
 			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS:
 			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
+
+
+static func _job_from_cmdline() -> bool:
+	for a: String in OS.get_cmdline_user_args():
+		if a.begins_with(JOB_ARG):
+			return a.substr(JOB_ARG.length()) != "0"
+	return true

@@ -20,7 +20,7 @@ extends "res://examples/selftest/sections_anim.gd"
 ## Every check this suite makes. A script error aborts the section it is in, and a section
 ## that aborts after its last `_check` still counts as finished; only a total can see the
 ## checks that never ran. It was counted and compared with nothing until 2026-09-24.
-const CHECKS := 943
+const CHECKS := 944
 const IronSight := preload("res://addons/gs_weapon/view/gs_weapon_iron_sight.gd")
 const SightFit := preload("res://addons/zee_weapons/view/zee_sight_fit.gd")
 
@@ -386,10 +386,19 @@ func _aim_iron_sights(view: ZeeViewModel, step: Callable) -> void:
 	var worst_id := &""
 	var cached_same := 0
 	var cached_bad: Array[String] = []
+	var jobs := 0
+	var most_steps := 0
+	var job_bad: Array[String] = []
 	for art: ZeeWeaponArt in ZeeWeaponArtTable.all():
 		if not art.aim_enabled or art.aim_scoped:
 			continue
 		view.equip(art)
+		var stepped := _stepped_measure(view, art)
+		if stepped >= 0:
+			jobs += 1
+			most_steps = maxi(most_steps, stepped)
+		elif stepped == -1:
+			job_bad.append(String(art.id))
 		# The fit kept its measure in a cache keyed by the meshes: the cached answer must be what a fresh walk gives.
 		var fresh := IronSight.measure(view._weapon, view._holder, art.model_forward)
 		var cached := SightFit.measure(view._weapon, view._holder, art.model_forward)
@@ -412,8 +421,35 @@ func _aim_iron_sights(view: ZeeViewModel, step: Callable) -> void:
 	_check("every unscoped blaster has a measured iron sight (%d)" % sighted, sighted == 15)
 	_check("the cached sight measure is a fresh walk's, gun by gun (%d same, bad: %s)" % [cached_same, ", ".join(cached_bad)],
 		cached_bad.is_empty() and cached_same > 0)
+	if not SightFit.job_ready():
+		_check("stepped sight measure skipped (gs-weapon below %d or --cl_sight_job=0)" % SightFit.IRON_JOB_LEVEL, true)
+	else:
+		_check("a deferred sight measure, stepped 1 us at a time and stored, is the one-call walk's (%d jobs, up to %d steps, bad: %s)"
+			% [jobs, most_steps, ", ".join(job_bad)], jobs > 0 and most_steps > 1 and job_bad.is_empty())
 	_check("and its line runs through the screen's centre when aimed (worst %.4f m, %s)" % [worst, worst_id],
 		worst < 0.002)
+
+
+## Drops [param art]'s cached measure, measures with [code]defer_measure[/code] set, steps the left job 1 us at a time and
+## stores it: the steps taken when the cache then holds the one-call walk's answer, -1 when it differs, -2 with no job to run.
+func _stepped_measure(view: ZeeViewModel, art: ZeeWeaponArt) -> int:
+	if not SightFit.job_ready() or view._weapon == null:
+		return -2
+	var key := SightFit._measure_key(view._weapon, view._holder, art.model_forward)
+	SightFit._measured.erase(key)
+	SightFit.defer_measure = true
+	var first := SightFit.measure(view._weapon, view._holder, art.model_forward)
+	SightFit.defer_measure = false
+	var left := SightFit.take_deferred()
+	if not first.is_empty() or left.size() != 1:
+		return -1
+	var job: RefCounted = left[0][1]
+	var steps := 1
+	while not bool(job.call(&"step", 1)):
+		steps += 1
+	SightFit.store(left[0][0], job)
+	var fresh := IronSight.measure(view._weapon, view._holder, art.model_forward)
+	return steps if SightFit.measure(view._weapon, view._holder, art.model_forward) == fresh else -1
 
 
 ## A kick at the sight stays small and settles back onto the crosshair. [param step] drives the

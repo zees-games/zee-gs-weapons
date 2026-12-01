@@ -4,6 +4,7 @@ extends Node
 ## and hands its materials and meshes to the gate's `warm_up` so the Compatibility renderer compiles them under the cover.
 ## Holds the gate's `weapons` reason until done and reports "N of M" weapons to GSLoadProgress where the core has it. A game calls `ZeeWeaponViewWarm.start_for(gate, camera, ids)`.
 
+const SightFit := preload("zee_sight_fit.gd")
 const SLICE_MSEC := 8
 const HOLD := &"weapons"
 ## GameSpice Core's [code]GSLoadProgress[/code] (API 57), loaded by path so this pack still runs on an older core.
@@ -39,6 +40,13 @@ var handed: int = 0
 var _gate_warms: bool = false
 ## GSLoadProgress when the core has it, else null: the busy bar shows "N of M" weapons.
 var _progress: Script = null
+## Sight measures the builds left as stepped jobs (zee_sight_fit.gd [code]defer_measure[/code]): `[key, job, arts]`,
+## stepped in the frame's remaining budget; once stored, each of `arts` is built again so its sight is warmed too.
+var _jobs: Array = []
+var _redo: Array[ZeeWeaponArt] = []
+## Measure jobs stepped to their end, and the slowest single step in microseconds, for the log line.
+var measured: int = 0
+var _worst_step_usec: int = 0
 
 
 ## True where a warm is worth the frames: it draws nothing headless, and an open gate has no cover.
@@ -159,26 +167,54 @@ func _tick() -> void:
 	if not is_instance_valid(_spare) or _gate == null or not is_instance_valid(_gate):
 		_end()
 		return
-	var until := Time.get_ticks_msec() + int(_gate.call(&"slice_msec", _slice_msec))
+	var until := Time.get_ticks_usec() + int(_gate.call(&"slice_msec", _slice_msec)) * 1000
 	var first := _next
-	while _next < _arts.size() and Time.get_ticks_msec() < until:
+	while Time.get_ticks_usec() < until:
+		if not _jobs.is_empty():
+			_step_job(until)
+			continue
+		if not _redo.is_empty():
+			_timed_build(_redo.pop_back())
+			continue
+		if _next >= _arts.size():
+			break
 		var art: ZeeWeaponArt = _arts[_next]
 		if not _ready_to_build(art):
 			waits += 1
 			break
-		var t0 := Time.get_ticks_msec()
-		_build(art)
-		var took := Time.get_ticks_msec() - t0
-		build_msec += took
-		if took > _worst_msec:
-			_worst_msec = took
-			_worst_id = art.id
+		_timed_build(art)
 		_next += 1
 		built += 1
-	if _next >= _arts.size():
+	if _next >= _arts.size() and _jobs.is_empty() and _redo.is_empty():
 		_end()
 	elif _next != first:
 		_report()
+
+
+func _timed_build(art: ZeeWeaponArt) -> void:
+	var t0 := Time.get_ticks_msec()
+	_build(art)
+	var took := Time.get_ticks_msec() - t0
+	build_msec += took
+	if took > _worst_msec:
+		_worst_msec = took
+		_worst_id = art.id
+
+
+## Steps the first measure job until [param until_usec]; a finished one is stored and its arts are built again.
+func _step_job(until_usec: int) -> void:
+	var entry: Array = _jobs.front()
+	var job: RefCounted = entry[1]
+	var t0 := Time.get_ticks_usec()
+	var done: bool = job.call(&"step", maxi(1, until_usec - t0))
+	_worst_step_usec = maxi(_worst_step_usec, Time.get_ticks_usec() - t0)
+	if not done:
+		return
+	_jobs.pop_front()
+	SightFit.store(entry[0], job)
+	measured += 1
+	for art: ZeeWeaponArt in entry[2]:
+		_redo.append(art)
 
 
 ## Tells GSLoadProgress how many weapons are built (nothing without it).
@@ -196,13 +232,26 @@ func _attach(gate: Object) -> void:
 ## Builds [param art] on the spare and, where the gate draws extra items under its cover, hands it
 ## what the built view draws, so those shaders compile there rather than on the first draw in play.
 func _build(art: ZeeWeaponArt) -> void:
+	SightFit.defer_measure = SightFit.job_ready()
 	if not _gate_warms:
 		_spare.prewarm(art)
-		return
-	var items: Array = _spare.prewarm_items(art)
-	if not items.is_empty():
-		handed += items.size()
-		_gate.call(&"warm_up", items)
+	else:
+		var items: Array = _spare.prewarm_items(art)
+		if not items.is_empty():
+			handed += items.size()
+			_gate.call(&"warm_up", items)
+	SightFit.defer_measure = false
+	for pair: Array in SightFit.take_deferred():
+		_queue_job(pair[0], pair[1], art)
+
+
+## Queues [param job] for [param key], or adds [param art] to the job already measuring that key.
+func _queue_job(key: Array, job: RefCounted, art: ZeeWeaponArt) -> void:
+	for entry: Array in _jobs:
+		if entry[0] == key:
+			(entry[2] as Array).append(art)
+			return
+	_jobs.append([key, job, [art]])
 
 
 func _end() -> void:
@@ -211,6 +260,8 @@ func _end() -> void:
 		var _r := ResourceLoader.load_threaded_get(real)
 	_pending.clear()
 	_held.clear()
+	_jobs.clear()
+	_redo.clear()
 	if get_tree().process_frame.is_connected(_tick):
 		get_tree().process_frame.disconnect(_tick)
 	if is_instance_valid(_spare):
@@ -221,5 +272,6 @@ func _end() -> void:
 	if _gate != null and is_instance_valid(_gate):
 		_gate.call(&"release", HOLD)
 	GSLog.info("zee_view_warm", "weapon views built", {"weapons": built, "frames": frames, "waits": waits, "handed": handed, "msec": Time.get_ticks_msec() - _began_msec,
-		"build_msec": build_msec, "worst_msec": _worst_msec, "worst": _worst_id})
+		"build_msec": build_msec, "worst_msec": _worst_msec, "worst": _worst_id,
+		"measured": measured, "worst_step_usec": _worst_step_usec})
 	queue_free()
