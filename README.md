@@ -145,7 +145,7 @@ Pass static methods as above, not lambdas: a lambda kept by zee outlives its scr
 
 ## Requirements
 
-Godot 4.7, plus [gs-core](https://github.com/gamespice-platform/core), [gs-combat](https://github.com/gamespice-platform/combat) and [gs-weapon](https://github.com/gamespice-platform/weapon). gs-net, gs-player, gs-player-controller and gs-player-char are used if present. It runs on desktop, mobile and the browser from one build.
+Godot 4.7, plus [gs-core](https://github.com/gamespice-platform/core), [gs-combat](https://github.com/gamespice-platform/combat) and [gs-weapon](https://github.com/gamespice-platform/weapon). gs-net, gs-player and gs-player-controller are used if present; `ZeeHeldFigure` (somebody else's person holding the weapon) extends gs-player-char's `GSPlayerFigure`, so a game that uses it needs gs-player-char API 53. It runs on desktop, mobile and the browser from one build.
 
 ## Running it
 

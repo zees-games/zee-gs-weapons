@@ -35,5 +35,7 @@ extends RefCounted
 ## 9: [method ZeeWeaponsStatics.release] (a quitting process or a suite drops the views' static caches).
 
 ## 10: [method ZeeWallSlam.release_statics] (the sweep shapes, released through [ZeeWeaponsStatics]).
-const LEVEL := 10
+## 11: [ZeeHeldFigure] (`hold`, `fired`, `pose_of` and the game hooks): somebody else's person with the weapon
+## they hold in the right hand, moved out of five games. It extends gs-player-char's [GSPlayerFigure] (API 53).
+const LEVEL := 11
 const OLDEST := 1

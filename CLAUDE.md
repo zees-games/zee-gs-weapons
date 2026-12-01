@@ -27,7 +27,7 @@ Read the family [CLAUDE.md](../../CLAUDE.md) first, and [gs-weapon's](../gs-weap
 | `addons/zee_weapons/art/` | `ZeeWeaponArtTable` (the only file with filenames, poses, aim settings), `ZeeWeaponArt`, `ZeeModelCache` (loading, muzzle measurement, asset root) |
 | `addons/zee_weapons/runtime/` | `ZeeWeaponRig` (drives a `GSWeaponArsenal`, the bash, the snapshot), `ZeeWeaponInput` (the only file that reads a device) |
 | `addons/zee_weapons/behaviour/` | `ZeeWeaponBash` |
-| `addons/zee_weapons/view/` | `ZeeViewModel`, `ZeeViewArms`, `ZeeWeaponPose`, `ZeeWorldModel`, `ZeeShotFx`, `ZeeWeaponSound`, `ZeeScopeOverlay`, gs-weapon's `gs_weapon_iron_sight.gd` (the aimed sight line and body span, by path), `zee_reload_parts.gd` (the ammunition box and the cell, built in code, by path) |
+| `addons/zee_weapons/view/` | `ZeeViewModel`, `ZeeViewArms`, `ZeeWeaponPose`, `ZeeWorldModel`, `ZeeHeldFigure` (a `GSPlayerFigure` holding the world model: the games' figures extend it), `ZeeShotFx`, `ZeeWeaponSound`, `ZeeScopeOverlay`, gs-weapon's `gs_weapon_iron_sight.gd` (the aimed sight line and body span, by path), `zee_reload_parts.gd` (the ammunition box and the cell, built in code, by path) |
 | `addons/zee_weapons/net/` | `ZeeWeaponNet`: the replicated fields |
 | `assets/` | the vendored CC0 art: blasters, melee, arms |
 | `examples/` | `zee_selftest` (the suite), `zee_range` (a playable range, and the render target) |
