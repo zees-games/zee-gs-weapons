@@ -40,5 +40,8 @@ extends RefCounted
 ## 12: ZeeWeaponViewWarm steps the iron-sight measure as gs-weapon 62's `IronSight.measure_job` in the frame's leftover
 ## budget instead of one 13-85 ms walk inside a build (zee_sight_fit.gd `defer_measure`, `take_deferred`, `store`;
 ## `cl_sight_job`, default on, `--cl_sight_job=0` keeps the one-call walk). Older gs-weapon keeps the walk.
-const LEVEL := 12
+## 13: [method ZeeWeaponViewWarm.start_split] and [method ZeeWeaponViewWarm.split]: only the held weapons hold the gate,
+## the rest are built after it opens (one every few frames, each drawn once by a GSRenderWarmup) and skipped once
+## equipped; [member ZeeWeaponViewWarm.deferred] (`cl_weapon_views_deferred`, `--cl_weapon_views_deferred=0`) keeps the old warm.
+const LEVEL := 13
 const OLDEST := 1

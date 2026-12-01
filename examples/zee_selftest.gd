@@ -20,7 +20,7 @@ extends "res://examples/selftest/sections_anim.gd"
 ## Every check this suite makes. A script error aborts the section it is in, and a section
 ## that aborts after its last `_check` still counts as finished; only a total can see the
 ## checks that never ran. It was counted and compared with nothing until 2026-09-24.
-const CHECKS := 944
+const CHECKS := 948
 const IronSight := preload("res://addons/gs_weapon/view/gs_weapon_iron_sight.gd")
 const SightFit := preload("res://addons/zee_weapons/view/zee_sight_fit.gd")
 
@@ -575,6 +575,45 @@ func _view_warm() -> void:
 	spare.free()
 	cam.free()
 	live.free()
+	_view_warm_split(ids)
+
+
+## start_split: the held weapons hold the gate, the rest wait for it to open, and a weapon equipped first is skipped.
+func _view_warm_split(ids: Array) -> void:
+	var drawn := ZeeWeaponViewWarm.arts_for(ids)
+	if drawn.is_empty():
+		_check("the split warm has weapons with models to split", false)
+		return
+	var lists := ZeeWeaponViewWarm.split([drawn[0].id], ids)
+	var held: Array[ZeeWeaponArt] = lists[0]
+	var later: Array[ZeeWeaponArt] = lists[1]
+	var apart := held.size() == 1 and held.size() + later.size() == drawn.size()
+	for art: ZeeWeaponArt in later:
+		apart = apart and art.model_path != held[0].model_path
+	_check("the split warm holds the gate for the held weapon only (%d held, %d later)" % [held.size(), later.size()],
+		apart and later.size() >= 1 and ZeeWeaponViewWarm.deferred)
+	var gate := HoldGate.new()
+	var warm := ZeeWeaponViewWarm.new()
+	add_child(warm)
+	warm._attach(gate)
+	warm._holding = true
+	warm._arts = held
+	warm._later = later
+	warm._to_play()
+	_check("once the held views are built the gate is let go and the rest wait for play",
+		gate.released.has(ZeeWeaponViewWarm.HOLD) and not warm._holding and warm._arts == later
+		and warm._wait_frames == ZeeWeaponViewWarm.play_delay_frames)
+	warm._wait_frames = 0
+	warm._play_tick()
+	_check("a closed gate pauses the builds in play", warm._next == 0 and warm._wait_frames == ZeeWeaponViewWarm.play_delay_frames)
+	gate.open = true
+	warm._wait_frames = 0
+	var one: Array[ZeeWeaponArt] = [later[0]]
+	warm._arts = one
+	warm._on_live_equipped(later[0].id, null)
+	warm._play_tick()
+	_check("a weapon the player equipped first is not built again (promoted %d, built %d)" % [warm.promoted, warm.later_built],
+		warm.promoted == 1 and warm.later_built == 0 and warm.is_queued_for_deletion())
 
 
 ## A gun from boxes along -Z: a receiver, with rear sight parts and a front post as `[centre, size]` pairs.
@@ -764,6 +803,22 @@ func _previews() -> void:
 	_check("each weapon has its own texture", other != null and other != rifle)
 	previews.queue_free()
 	_end()
+
+
+## A load gate's hold, release and open state, recording what is released.
+class HoldGate:
+	extends RefCounted
+	var open: bool = false
+	var released: Array[StringName] = []
+
+	func hold(_reason: StringName, _text: String = "") -> void:
+		pass
+
+	func release(reason: StringName) -> void:
+		released.append(reason)
+
+	func is_open() -> bool:
+		return open
 
 
 ## A load gate's `warm_up`, recording what it is handed.
