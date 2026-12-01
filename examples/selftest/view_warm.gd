@@ -1,0 +1,139 @@
+extends RefCounted
+
+## The suite's view-warm checks: [ZeeWeaponViewWarm] building views under the load gate, and start_split
+## holding the gate for the held weapons only. Reports through the suite's `_check`, inside its section.
+
+
+var suite: Node
+
+
+func _init(host: Node) -> void:
+	suite = host
+
+
+## A load gate's hold, release and open state, recording what is released.
+class HoldGate:
+	extends RefCounted
+	var open: bool = false
+	var released: Array[StringName] = []
+
+	func hold(_reason: StringName, _text: String = "") -> void:
+		pass
+
+	func release(reason: StringName) -> void:
+		released.append(reason)
+
+	func is_open() -> bool:
+		return open
+
+
+## A load gate's `warm_up`, recording what it is handed.
+class WarmGate:
+	extends RefCounted
+	var items: Array = []
+
+	func warm_up(more: Array) -> void:
+		items.append_array(more)
+
+
+## ZeeWeaponViewWarm picks each distinct model once and never starts where it would draw nothing.
+func run() -> void:
+	var ids: Array = []
+	for art: ZeeWeaponArt in ZeeWeaponArtTable.all():
+		ids.append(art.id)
+	ids.append(&"no_such_weapon")
+	var arts := ZeeWeaponViewWarm.arts_for(ids + ids)
+	var models := {}
+	var distinct := true
+	for art: ZeeWeaponArt in arts:
+		distinct = distinct and art.has_model() and not models.has(art.model_path)
+		models[art.model_path] = true
+	suite._check("the view warm builds each distinct model once (%d of %d weapons)" % [arts.size(), ids.size() - 1], distinct and not arts.is_empty())
+	var warm := ZeeWeaponViewWarm.new()
+	var cam := Camera3D.new()
+	var live := ZeeViewModel.new()
+	suite._check("and does not start headless or without a gate", not warm.begin(null, cam, live, arts) and not ZeeWeaponViewWarm.wanted(null))
+	warm.free()
+	suite._check("and the one-call start leaves nothing under the camera where it does not start",
+		not ZeeWeaponViewWarm.start_for(null, cam, ids) and cam.get_child_count() == 0)
+	var spare := ZeeViewModel.new()
+	spare.show_arms = false
+	suite.add_child(spare)
+	var gate := WarmGate.new()
+	var built := ZeeWeaponViewWarm.new()
+	built._spare = spare
+	built._attach(gate)
+	built._build(arts[0])
+	var materials := 0
+	for item: Variant in gate.items:
+		if item is Material:
+			materials += 1
+	suite._check("each built view hands its materials to the gate's warm_up (%d items, %d materials)" % [built.handed, materials],
+		materials > 0 and built.handed == gate.items.size() and spare.equipped() == &"")
+	var plain := ZeeWeaponViewWarm.new()
+	plain._spare = spare
+	plain._attach(RefCounted.new())
+	plain._build(arts[0])
+	suite._check("and a gate without warm_up is handed nothing", plain.handed == 0)
+	built._arts = arts
+	built._next = 1
+	built._report()
+	var progress: Script = built._progress
+	var reported := progress == null or (int(progress.call(&"done", ZeeWeaponViewWarm.PROGRESS_STAGE)) == 1
+		and int(progress.call(&"total", ZeeWeaponViewWarm.PROGRESS_STAGE)) == arts.size())
+	if progress != null:
+		progress.call(&"finish", ZeeWeaponViewWarm.PROGRESS_STAGE)
+	suite._check("the warm reports weapons built to GSLoadProgress where the core has it (%s)" % ("core 57+" if progress != null else "older core"), reported)
+	built.free()
+	plain.free()
+	spare.free()
+	cam.free()
+	live.free()
+	_split(ids)
+
+
+## start_split: the held weapons hold the gate, the rest wait for it to open, and a weapon equipped first is skipped.
+func _split(ids: Array) -> void:
+	var drawn := ZeeWeaponViewWarm.arts_for(ids)
+	if drawn.is_empty():
+		suite._check("the split warm has weapons with models to split", false)
+		return
+	var lists := ZeeWeaponViewWarm.split([drawn[0].id], ids)
+	var held: Array[ZeeWeaponArt] = lists[0]
+	var later: Array[ZeeWeaponArt] = lists[1]
+	var apart := held.size() == 1 and held.size() + later.size() == drawn.size()
+	for art: ZeeWeaponArt in later:
+		apart = apart and art.model_path != held[0].model_path
+	suite._check("the split warm holds the gate for the held weapon only (%d held, %d later)" % [held.size(), later.size()],
+		apart and later.size() >= 1 and ZeeWeaponViewWarm.deferred)
+	var gate := HoldGate.new()
+	var warm := ZeeWeaponViewWarm.new()
+	suite.add_child(warm)
+	warm._attach(gate)
+	warm._holding = true
+	warm._arts = held
+	warm._later = later
+	warm._to_play()
+	suite._check("once the held views are built the gate is let go and the rest wait for play",
+		gate.released.has(ZeeWeaponViewWarm.HOLD) and not warm._holding and warm._arts == later
+		and warm._wait_frames == ZeeWeaponViewWarm.play_delay_frames)
+	warm._wait_frames = 0
+	warm._play_tick()
+	suite._check("a closed gate pauses the builds in play", warm._next == 0 and warm._wait_frames == ZeeWeaponViewWarm.play_delay_frames)
+	gate.open = true
+	warm._wait_frames = 0
+	var one: Array[ZeeWeaponArt] = [later[0]]
+	warm._arts = one
+	warm._on_live_equipped(later[0].id, null)
+	warm._play_tick()
+	suite._check("a weapon the player equipped first is not built again (promoted %d, built %d)" % [warm.promoted, warm.later_built],
+		warm.promoted == 1 and warm.later_built == 0 and warm.is_queued_for_deletion())
+	var reader := ZeeWeaponViewWarm.new()
+	suite.add_child(reader)
+	reader._attach(gate)
+	reader._arts = one
+	reader._play_tick()
+	suite._check("with play_build off a view left for play is only read into the model cache (cached %d, built %d)" % [reader.later_cached, reader.later_built],
+		not ZeeWeaponViewWarm.play_build and reader.later_cached >= 1 and reader.later_built == 0
+		and ZeeModelCache._scenes.has(later[0].model_path))
+	reader.queue_free()
