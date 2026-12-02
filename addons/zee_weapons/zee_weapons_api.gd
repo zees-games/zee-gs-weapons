@@ -43,5 +43,9 @@ extends RefCounted
 ## 13: [method ZeeWeaponViewWarm.start_split] and [method ZeeWeaponViewWarm.split]: only the held weapons hold the gate,
 ## the rest are built after it opens (one every few frames, each drawn once by a GSRenderWarmup) and skipped once
 ## equipped; [member ZeeWeaponViewWarm.deferred] (`cl_weapon_views_deferred`, `--cl_weapon_views_deferred=0`) keeps the old warm.
-const LEVEL := 13
+
+## 14: [method ZeeWeaponRig.would_idle], [method ZeeWeaponRig.simulate_idle_row] (the idle tick with the posture as a
+## packed row, no context built), [method ZeeWeaponRig.idle_batch] and [method ZeeWeaponRig.idle_batch_declined] (a server's
+## idle weapons joined to gs-sim's `GSSimWeaponIdleBatch`, gs-weapon API 57). Same bits as [method ZeeWeaponRig.simulate_tick].
+const LEVEL := 14
 const OLDEST := 1

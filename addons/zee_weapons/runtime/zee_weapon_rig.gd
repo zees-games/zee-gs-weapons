@@ -265,9 +265,45 @@ func wall_barrel(origin: Vector3, direction: Vector3, art: ZeeWeaponArt, speed: 
 		ads_rules.wall_for(art.id), 1.0, 1.0, speed, aim, mask, true, exclude, strafe)
 
 
+## Whether [method simulate_tick] with this command and no context takes the idle path, so a host can hand the
+## posture in as a row ([method simulate_idle_row]) or join a batch ([method idle_batch]) instead of building one.
+func would_idle(command: GSWeaponCommand) -> bool:
+	return _ready_for_use and arsenal != null and arsenal.is_idle_for(command, _previous_command)
+
+
+## [method simulate_tick]'s idle tick after [method would_idle] held, the arsenal's idle posture handed in as [param row]
+## (gs-weapon's 9-float posture row) and its idle_still answer as [param still]: a native weapon takes it in one call
+## (gs-weapon API 44, [code]idle_tick_row[/code]). Same result as the plain idle tick.
+func simulate_idle_row(command: GSWeaponCommand, tick: int, row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
+	_last_tick = tick
+	return _idle_tick(command, tick, row, still)
+
+
+const _WeaponApi := preload("res://addons/gs_weapon/gs_weapon_api.gd")
+## Whether this gs-weapon has [method GSWeaponArsenal.idle_tick_row] (API 44); named through call(), so this parses on older ones.
+const _ROW_LEVEL := 44
+static var _row_arsenal: bool = _WeaponApi.LEVEL >= _ROW_LEVEL
+## Whether this gs-weapon has [method GSWeaponArsenal.idle_batch_add] (API 57); named through call(), so this parses on older ones.
+const _BATCH_LEVEL := 57
+static var _batch_arsenal: bool = _WeaponApi.LEVEL >= _BATCH_LEVEL
+
+
 ## What [method simulate_tick] does when [method GSWeaponArsenal.is_idle_for] holds: with no button
-## down there is no aim, bash or use, so only the bookkeeping that every tick does is left.
-func _idle_tick(command: GSWeaponCommand, tick: int) -> GSWeaponOutcome:
+## down there is no aim, bash or use, so only the bookkeeping that every tick does is left. A non-empty
+## [param row] is the idle posture as [method simulate_idle_row] takes it.
+func _idle_tick(command: GSWeaponCommand, tick: int, row := PackedFloat64Array(), still := false) -> GSWeaponOutcome:
+	_idle_before(tick)
+	var outcome: GSWeaponOutcome
+	if _row_arsenal and not row.is_empty():
+		outcome = arsenal.call(&"idle_tick_row", row, still)
+	else:
+		outcome = arsenal.idle_tick()
+	_idle_after(command, tick)
+	return outcome
+
+
+## The idle tick's bookkeeping before the arsenal's step.
+func _idle_before(tick: int) -> void:
 	# Sprinting is just movement: no button is down, so this is the path a sprint usually takes.
 	if _view != null and _player != null:
 		_view.set_sprinting(GSWeaponPlayerBridge.posture_for(_player, tick).sprinting)
@@ -275,7 +311,10 @@ func _idle_tick(command: GSWeaponCommand, tick: int) -> GSWeaponOutcome:
 	_ads_move = 1.0
 	_ads_progress = 0.0
 	_aim_ticks = 0
-	var outcome := arsenal.idle_tick()
+
+
+## The idle tick's bookkeeping after the arsenal's step.
+func _idle_after(command: GSWeaponCommand, tick: int) -> void:
 	_notice_switch_end()
 	_advance_charge(command, tick)
 	_update_presentation(tick)
@@ -284,7 +323,25 @@ func _idle_tick(command: GSWeaponCommand, tick: int) -> GSWeaponOutcome:
 	if _previous_command == null or _previous_command.buttons != 0 or _previous_command.slot != command.slot:
 		_previous_command = command.duplicate_command()
 
+
+## [method simulate_idle_row] on a server joined to gs-sim's [code]GSSimWeaponIdleBatch[/code] (gs-weapon API 57): appends
+## the entry for posture row [param k] to [param entries], or returns null (nothing done) and the host takes the row lane.
+## The host runs the batch before anything reads the weapon, and calls [method idle_batch_declined] for each decline.
+func idle_batch(command: GSWeaponCommand, tick: int, entries: Array, k: int) -> GSWeaponOutcome:
+	if not _batch_arsenal or role != Role.SERVER:
+		return null
+	var outcome: GSWeaponOutcome = arsenal.call(&"idle_batch_add", entries, k)
+	if outcome == null:
+		return null
+	_last_tick = tick
+	_idle_before(tick)
+	_idle_after(command, tick)
 	return outcome
+
+
+## The script step for an entry [method idle_batch] joined and the batch declined (a decline changed nothing).
+func idle_batch_declined() -> void:
+	arsenal.idle_tick()
 
 
 ## The arsenal's tick with the spread scaled while the command holds the aim button. The scale
@@ -589,63 +646,6 @@ func _deploy_fraction(tick: int) -> float:
 	# A holster runs the animation down and a deploy runs it back up. One number for
 	# both is why this is a fraction rather than a flag.
 	return through if _switch_deploying else 1.0 - through
-
-
-func _reload_fraction(tick: int) -> float:
-	# The arsenal decides whether a reload runs; this rig only times it. Firing, a switch, a drop and a rollback end a reload
-	# without announcing it, so a start tick kept past its end would play the reload pose for ever.
-	if _reload_started < 0 or _reload_ticks <= 0 or not arsenal.is_reloading():
-		return 0.0
-
-	return fposmod(float(tick - _reload_started) / float(_reload_ticks), 1.0)
-
-
-func _charge_fraction(tick: int, def: GSWeaponDef) -> float:
-	if _charge_started < 0 or def == null or not def.is_charged():
-		return 0.0
-
-	return arsenal.charge_for(def, tick - _charge_started)
-
-
-## Tracks a charged weapon's draw, so the view model can pull the weapon back.
-##
-## The arsenal has this number and does not publish it, for the reason above.
-func _advance_charge(command: GSWeaponCommand, tick: int) -> void:
-	var def := arsenal.current_def()
-
-	if def == null or not def.is_charged():
-		_charge_started = -1
-		return
-
-	var down := command.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
-
-	if down and _charge_started < 0:
-		_charge_started = tick
-	elif not down:
-		_charge_started = -1
-
-
-## Catches the start of a switch, which no signal announces.
-## [signal GSWeaponArsenal.switched] fires between holster and deploy, so the holster half is noticed by watching
-## [method GSWeaponArsenal.is_switching] go true on the tick before the arsenal runs.
-func _notice_holster(tick: int) -> void:
-	var switching := arsenal.is_switching()
-
-	if switching and not _was_switching:
-		var carried := arsenal.current()
-		_switch_started = tick
-		_switch_deploying = false
-		_switch_ticks = maxi(1, arsenal.ticks_for(carried.def, carried.def.holster_ticks) if carried != null else 1)
-
-	_was_switching = switching
-
-
-## Puts the switch animation away once the arsenal says the switch is over.
-## Otherwise the deploy fraction stays pinned at 1.0 from a stale start tick, and a rollback animates the weapon back down.
-func _notice_switch_end() -> void:
-	if _switch_started >= 0 and not arsenal.is_switching():
-		_switch_started = -1
-		_was_switching = false
 
 
 ## The motion-only context an idle tick hands the arsenal (see [member GSWeaponArsenal.idle_posture]).

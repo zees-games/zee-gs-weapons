@@ -1,7 +1,7 @@
 @tool
 extends "zee_weapon_rig_state.gd"
 
-## Reload, fire-mode and switch callbacks of ZeeWeaponRig, split out for file size.
+## Reload, fire-mode and switch callbacks of ZeeWeaponRig, and the reload, charge and switch timing they keep.
 
 ## A reload sound played (RELOAD_OUT at the start, RELOAD_IN at the end); never on a server or in a replay.
 signal reload_sound(stage: StringName)
@@ -110,3 +110,60 @@ func _on_switched(_from: int, to: int) -> void:
 	_switch_started = _last_tick
 	_switch_deploying = true
 	_switch_ticks = maxi(1, arsenal.ticks_for(carried.def, carried.def.deploy_ticks) if carried != null else 1)
+
+
+func _reload_fraction(tick: int) -> float:
+	# The arsenal decides whether a reload runs; this rig only times it. Firing, a switch, a drop and a rollback end a reload
+	# without announcing it, so a start tick kept past its end would play the reload pose for ever.
+	if _reload_started < 0 or _reload_ticks <= 0 or not arsenal.is_reloading():
+		return 0.0
+
+	return fposmod(float(tick - _reload_started) / float(_reload_ticks), 1.0)
+
+
+func _charge_fraction(tick: int, def: GSWeaponDef) -> float:
+	if _charge_started < 0 or def == null or not def.is_charged():
+		return 0.0
+
+	return arsenal.charge_for(def, tick - _charge_started)
+
+
+## Tracks a charged weapon's draw, so the view model can pull the weapon back.
+##
+## The arsenal has this number and does not publish it, for the reason above.
+func _advance_charge(command: GSWeaponCommand, tick: int) -> void:
+	var def := arsenal.current_def()
+
+	if def == null or not def.is_charged():
+		_charge_started = -1
+		return
+
+	var down := command.is_pressed(GSWeaponCommand.BUTTON_ATTACK)
+
+	if down and _charge_started < 0:
+		_charge_started = tick
+	elif not down:
+		_charge_started = -1
+
+
+## Catches the start of a switch, which no signal announces.
+## [signal GSWeaponArsenal.switched] fires between holster and deploy, so the holster half is noticed by watching
+## [method GSWeaponArsenal.is_switching] go true on the tick before the arsenal runs.
+func _notice_holster(tick: int) -> void:
+	var switching := arsenal.is_switching()
+
+	if switching and not _was_switching:
+		var carried := arsenal.current()
+		_switch_started = tick
+		_switch_deploying = false
+		_switch_ticks = maxi(1, arsenal.ticks_for(carried.def, carried.def.holster_ticks) if carried != null else 1)
+
+	_was_switching = switching
+
+
+## Puts the switch animation away once the arsenal says the switch is over.
+## Otherwise the deploy fraction stays pinned at 1.0 from a stale start tick, and a rollback animates the weapon back down.
+func _notice_switch_end() -> void:
+	if _switch_started >= 0 and not arsenal.is_switching():
+		_switch_started = -1
+		_was_switching = false
