@@ -52,6 +52,6 @@ extends RefCounted
 ## MeshInstance3D/OmniLight3D built and freed per shot; its describe()["pooled"].
 ## 16: [ZeeWorldModel] skips its wall probe for a hand past [member ZeeWorldModel.wall_probe_range] (25 m,
 ## 0 = any distance) of the viewport's camera or outside its view ([member ZeeWorldModel.wall_probe_offscreen]);
-## [method ZeeWorldModel.wall_probe_wanted].
+## ZeeWorldModel.WallRay.wanted.
 const LEVEL := 16
 const OLDEST := 1

@@ -11,6 +11,14 @@ var _carrier := RID()
 var _grown := false
 
 
+## Whether a hand at [param hand] is within [param range_m] of [param camera] (0 = any distance) and, unless
+## [param offscreen], inside its view: where a wall probe's answer can be seen.
+static func wanted(camera: Camera3D, hand: Vector3, range_m: float, offscreen: bool) -> bool:
+	if range_m > 0.0 and camera.global_position.distance_squared_to(hand) > range_m * range_m:
+		return false
+	return offscreen or camera.is_position_in_frustum(hand)
+
+
 ## Distance from the ray's start (WALL_ARM behind [param hand], flat along [param forward]) to the first wall, or -1.0 for none.
 ## Characters are looked through; [param carrier] is excluded.
 func hit_distance(world: World3D, forward: Vector3, hand: Vector3, length: float, mask: int, carrier: RID) -> float:

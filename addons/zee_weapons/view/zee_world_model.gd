@@ -560,7 +560,9 @@ func _advance_wall(delta: float) -> void:
 	_wall_clock += delta
 	if wall_response and _wall_clock >= WALL_PROBE_EVERY and _weapon != null and _weapon.visible and is_inside_tree():
 		_wall_clock = 0.0
-		if _wall_watched():
+		# With no camera (a tool, a server) the probe always runs; else only where its answer can be seen.
+		var camera := get_viewport().get_camera_3d()
+		if camera == null or WallRay.wanted(camera, _holder.global_position, wall_probe_range, wall_probe_offscreen):
 			_wall_target = _probe_wall()
 	elif not wall_response or _weapon == null:
 		_wall_target = 0.0
@@ -569,23 +571,6 @@ func _advance_wall(delta: float) -> void:
 		_wall_amount = 0.0
 
 var _wall_ray := WallRay.new()
-
-
-## Whether the wall probe is worth a ray this time (see [method wall_probe_wanted]). With no camera (a tool, a
-## server) it always is.
-func _wall_watched() -> bool:
-	var camera := get_viewport().get_camera_3d()
-	if camera == null:
-		return true
-	return wall_probe_wanted(camera, _holder.global_position, wall_probe_range, wall_probe_offscreen)
-
-
-## Whether a hand at [param hand] is within [param range_m] of [param camera] (0 = any distance) and, unless
-## [param offscreen], inside its view: where a wall probe's answer can be seen.
-static func wall_probe_wanted(camera: Camera3D, hand: Vector3, range_m: float, offscreen: bool) -> bool:
-	if range_m > 0.0 and camera.global_position.distance_squared_to(hand) > range_m * range_m:
-		return false
-	return offscreen or camera.is_position_in_frustum(hand)
 
 
 func _probe_wall() -> float:
