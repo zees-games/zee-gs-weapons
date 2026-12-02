@@ -110,6 +110,13 @@ func _reload_data(view: ZeeViewModel, gl: ZeeWeaponArt) -> void:
 	view.feel_rules.reload_detail = 0.0
 	view.on_reload_begin(0, 30)
 	_check("cl_vm_reload_detail 0 plays the generic reload", view.reload_sequence() == null)
+	# The generic support hand is gs-player-char's GSViewReload: down and away mid-change, under the well at the seat, home after.
+	var away: Vector3 = view._support_hand_at(0.4)
+	var seat: Vector3 = view._support_hand_at(0.58)
+	var well: Vector3 = view._well
+	_check("the generic reload's hand fetches below the well, seats under it and returns (%s, %s)" % [away - well, seat - well],
+		view._has_well and away.y < well.y - 0.15 and seat.distance_to(well + Vector3.DOWN * view.GENERIC_GRAB) < 0.01
+		and view._support_hand_at(0.9) == view._fore_at)
 	view.feel_rules.reload_detail = 1.0
 
 	# Timing is the rig's: keys run 0 to 1 in order whatever the weights, so server and client agree on its length.

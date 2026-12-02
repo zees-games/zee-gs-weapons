@@ -36,6 +36,19 @@ const ReloadSequence := preload("zee_reload_sequence.gd")
 ## The reload being played as phases (zee_reload_sequence.gd), or null for the generic one.
 var _seq: ReloadSequence = null
 
+## The generic reload's support hand ([GSViewReload]): how far below the well it holds the magazine, and the path,
+## its away point the old keys' low fetch and its marks this pack's magazine timings (the hand reaches the magazine
+## at 0.16, it is fetched by 0.36, the fresh one carried up and seated at 0.58, the hand home by 0.78).
+const GENERIC_GRAB := 0.035
+var _generic_reload := _make_generic_reload()
+
+
+static func _make_generic_reload() -> GSViewReload:
+	var r := GSViewReload.for_magazine(Vector3.ZERO, 0.15)
+	r.away = Vector3(0.0, -0.205, 0.08)
+	r.marks = PackedFloat32Array([0.16, 0.24, 0.36, 0.5, 0.58, 0.78])
+	return r
+
 var _hands_frame: Node3D = null
 
 ## The size of a game's own arms against life size: [signal hands_reached]'s anchor shrinks the weapon to match, about the eye.
@@ -117,20 +130,12 @@ func _support_hand_at(f: float) -> Vector3:
 		return _fore_at
 	if _feeds:
 		return ZeeWeaponPose.sample_keys(_feed_keys, f)[0]
-	var below := _well + Vector3(0.0, -0.24, 0.08)
-	var keys := [
-		[0.0, _fore_at, Vector3.ZERO],
-		[0.08, _fore_at, Vector3.ZERO],
-		[0.16, _well + Vector3(0.0, -0.03, 0.0), Vector3.ZERO],
-		[0.30, below, Vector3.ZERO],
-		[0.40, below + Vector3(0.0, -0.04, 0.0), Vector3.ZERO],
-		[0.50, _well + Vector3(0.0, -0.08, 0.0), Vector3.ZERO],
-		[0.58, _well + Vector3(0.0, -0.035, 0.0), Vector3.ZERO],
-		[0.64, _well + Vector3(0.0, -0.03, 0.0), Vector3.ZERO],
-		[0.78, _fore_at, Vector3.ZERO],
-		[1.0, _fore_at, Vector3.ZERO],
-	]
-	return ZeeWeaponPose.sample_keys(keys, f)[0]
+	# gs-player-char's magazine change, its marks on this pack's timings (_animate_magazine and the reload keys): the
+	# hand on the magazine, the old one dropped, the hand down and away, the fresh one up under the well, seated, home.
+	# Its grab point sits GENERIC_GRAB below the well, where the fresh magazine is drawn from the hand to its seat.
+	_generic_reload.well = _well + Vector3.UP * (_generic_reload.length * 0.55 - GENERIC_GRAB)
+	_generic_reload.sample(f, _fore_at)
+	return _generic_reload.hand
 
 ## The support hand's keys for a gun fed by hand ([member ZeeWeaponArt.load_from]): bolt back, each round fetched, carried and pushed home, bolt closed. Built once per weapon.
 ## The round is drawn at the hand ([constant FEED_CARRY] above it) for the whole trip, because [method _animate_magazine] reads the hand and the two must not part.
