@@ -684,6 +684,20 @@ func _charge_ball() -> void:
 	for i in 40:
 		fx.advance(0.016)
 	_check("and it fades out within a second", fx.live_count() == 0)
+	var children := fx.get_child_count()
+	var pooled := int(fx.describe()["pooled"])
+	_check("its nodes wait hidden for the next shot (%d pooled)" % pooled, pooled >= 3 and fx.pool_effects)
+	fx._rail_beam(Vector3.ZERO, Vector3(0, 0, -20))
+	_check("a second beam reuses them: no node built (%d to %d children)" % [children, fx.get_child_count()],
+		fx.get_child_count() == children and int(fx.describe()["pooled"]) == pooled - 3 and fx.live_count() == 3)
+	_check("a reused node is shown again, opaque", _shown_opaque(fx))
+	for i in 40:
+		fx.advance(0.016)
+	fx.pool_effects = false
+	fx._rail_beam(Vector3.ZERO, Vector3(0, 0, -20))
+	for i in 40:
+		fx.advance(0.016)
+	_check("pool_effects off frees finished nodes again", int(fx.describe()["pooled"]) == pooled - 3)
 
 	var held := _ChargeSource.new()
 	var world := ZeeWorldModel.new()
@@ -735,3 +749,12 @@ class _ChargeSource:
 	var net_switching := false
 	var net_reloading := false
 	var net_charge := 8
+
+
+## Every effect node alive in [param fx] is visible with no fade left over from its last use.
+func _shown_opaque(fx: ZeeShotFx) -> bool:
+	for fx_row: Dictionary in fx._live:
+		var node: GeometryInstance3D = fx_row["node"]
+		if not node.visible or node.transparency != 0.0 and fx_row["age"] == 0.0:
+			return false
+	return true

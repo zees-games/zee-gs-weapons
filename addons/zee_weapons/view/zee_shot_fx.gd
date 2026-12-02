@@ -1,6 +1,8 @@
 class_name ZeeShotFx
 extends "zee_shot_fx_audio.gd"
 
+const ShotFxPool := preload("zee_shot_fx_pool.gd")
+
 ## What a shot looks and sounds like: a tracer to where it landed, a flash at the muzzle,
 ## a spark where it struck, and the report.
 ##
@@ -123,6 +125,11 @@ var first_person_flash_scale: float = 1.0
 ## How far a tracer is drawn when nothing is hit, in metres.
 @export_range(5.0, 1000.0, 1.0) var miss_distance: float = 120.0
 
+## Keep finished effect nodes hidden for the next shot (zee_shot_fx_pool.gd), at most
+## [member pool_max_idle] per pool (0 = unlimited; MAX_LIVE and MAX_MARKS bound it anyway).
+@export var pool_effects: bool = true
+@export_range(0, 512) var pool_max_idle: int = 0
+
 ## Physics layers the presentation ray stops on.
 @export_flags_3d_physics var collision_mask: int = 0xFFFFFFFF
 
@@ -140,6 +147,7 @@ var _pack_flashes: Dictionary = {}
 ## hidden, in [member _shell_pool] and are never freed until the carrier is.
 var _shells: Array[Dictionary] = []
 var _shell_pool: Array[MeshInstance3D] = []
+var _pool := ShotFxPool.new(self)  # finished effect meshes and flash lights, see pool_effects
 
 ## The marks on the world still showing: {node, age, size}. See [constant MAX_MARKS].
 var _marks: Array[Dictionary] = []
@@ -458,7 +466,7 @@ func advance(delta: float) -> void:
 		var through := float(fx["age"]) / float(fx["life"])
 
 		if through >= 1.0:
-			node.queue_free()
+			_pool.retire_fx(fx, pool_effects, pool_max_idle)
 			continue
 
 		_animate(fx, node, through)
@@ -523,7 +531,7 @@ func _advance_marks(delta: float) -> void:
 		mark["age"] = float(mark["age"]) + delta
 		var through := float(mark["age"]) / MARK_LIFE
 		if through >= 1.0:
-			node.queue_free()
+			_pool.retire(node, pool_effects, pool_max_idle)
 			continue
 		# Holds, then fades over its last quarter: a mark that fades from the start is gone
 		# before anybody looks at the wall.
@@ -652,7 +660,7 @@ func _flash(muzzle: Transform3D, size: float, weapon_class: StringName = ZeeWeap
 		petals.append(petal)
 
 	var fx := {"kind": &"flash", "life": 0.06, "size": across}
-	var light := _flash_light(muzzle, size, profile, node)
+	var light := _flash_light(muzzle, size, profile)
 	if light != null:
 		fx["light"] = light
 		fx["energy"] = light.light_energy
@@ -664,17 +672,15 @@ func _flash(muzzle: Transform3D, size: float, weapon_class: StringName = ZeeWeap
 
 
 ## The dynamic muzzle light: short, shadowless, capped by [member max_flash_lights]. Null when off or at the cap.
-func _flash_light(muzzle: Transform3D, size: float, profile: Dictionary, parent: Node3D) -> OmniLight3D:
+func _flash_light(muzzle: Transform3D, size: float, profile: Dictionary) -> OmniLight3D:
 	if flash_light_scale <= 0.0 or _lights_live() >= max_flash_lights:
 		return null
-	var light := OmniLight3D.new()
+	var light := _pool.light()
 	light.light_color = Color(1.0, 0.72, 0.38)
 	light.omni_range = 4.5 * size
 	light.light_energy = 2.2 * size * float(profile["light"]) / maxf(0.01, float(profile["size"])) \
 		* flash_light_scale
 	light.shadow_enabled = false
-	parent.add_child(light)
-	light.top_level = true
 	light.global_position = muzzle.origin - (-muzzle.basis.z.normalized()) * 0.05
 	return light
 
@@ -685,7 +691,7 @@ func _pack_flash_light(muzzle: Transform3D, size: float, weapon_class: StringNam
 		if child.get("light_enable") == true:
 			child.set("light_enable", false)
 	var profile: Dictionary = FLASH.get(weapon_class, FLASH[ZeeWeaponSound.RIFLE])
-	var light := _flash_light(muzzle, size * float(profile["size"]) * flash_scale, profile, self)
+	var light := _flash_light(muzzle, size * float(profile["size"]) * flash_scale, profile)
 	if light != null:
 		_add(light, {"kind": &"flashlight", "life": 0.05, "light": light,
 			"energy": light.light_energy, "has_light": true})
@@ -775,7 +781,7 @@ func _mark(at: Vector3, facing: Vector3) -> void:
 		var oldest: Dictionary = _marks.pop_front()
 		var old: Node3D = oldest["node"]
 		if is_instance_valid(old):
-			old.queue_free()
+			_pool.retire(old, pool_effects, pool_max_idle)
 
 	var node := _mesh(_quad_mesh(), _mark_mat())
 	# A quad faces +Z: turn +Z onto the surface's normal, any roll.
@@ -793,10 +799,7 @@ func _mark(at: Vector3, facing: Vector3) -> void:
 
 func _add(node: Node3D, fx: Dictionary) -> void:
 	if _live.size() >= MAX_LIVE:
-		var oldest: Dictionary = _live.pop_front()
-		var old: Node3D = oldest["node"]
-		if is_instance_valid(old):
-			old.queue_free()
+		_pool.retire_fx(_live.pop_front(), pool_effects, pool_max_idle)
 
 	fx["node"] = node
 	fx["age"] = 0.0
@@ -804,13 +807,7 @@ func _add(node: Node3D, fx: Dictionary) -> void:
 
 
 func _mesh(mesh: Mesh, material: Material) -> MeshInstance3D:
-	var node := MeshInstance3D.new()
-	node.mesh = mesh
-	node.material_override = material
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	node.top_level = true
-	add_child(node)
-	return node
+	return _pool.mesh(mesh, material)
 
 
 func _collect_bodies(node: Node, depth: int) -> void:
@@ -832,6 +829,7 @@ func describe() -> Dictionary:
 		"tracers": tracer_count(),
 		"marks": _marks.size(),
 		"shells": _shells.size(),
+		"pooled": _pool.count(),
 		"voices": _voices.size(),
 		"excluded": exclude.size(),
 		"visuals": visuals,

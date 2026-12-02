@@ -47,5 +47,8 @@ extends RefCounted
 ## 14: [method ZeeWeaponRig.would_idle], [method ZeeWeaponRig.simulate_idle_row] (the idle tick with the posture as a
 ## packed row, no context built), [method ZeeWeaponRig.idle_batch] and [method ZeeWeaponRig.idle_batch_declined] (a server's
 ## idle weapons joined to gs-sim's `GSSimWeaponIdleBatch`, gs-weapon API 57). Same bits as [method ZeeWeaponRig.simulate_tick].
-const LEVEL := 14
+## 15: [ZeeShotFx] keeps finished tracers, flashes, impacts, marks and flash lights hidden for reuse
+## ([member ZeeShotFx.pool_effects], default on; [member ZeeShotFx.pool_max_idle], 0 = unlimited) instead of a
+## MeshInstance3D/OmniLight3D built and freed per shot; its describe()["pooled"].
+const LEVEL := 15
 const OLDEST := 1
