@@ -120,6 +120,7 @@ func _wall_slam() -> void:
 	await _wall_slam_person(view, surface)
 
 	_wall_obstruction_maths()
+	_world_wall_probe_cull(camera)
 
 	await _wall_slam_floor(view, camera, wall)
 
@@ -127,6 +128,15 @@ func _wall_slam() -> void:
 	camera.queue_free()
 	wall.queue_free()
 	_end()
+
+
+## The world model's wall probe runs only where its answer can be seen: near the camera and in its view.
+func _world_wall_probe_cull(camera: Camera3D) -> void:
+	_check("world model: a near hand in view is probed", ZeeWorldModel.wall_probe_wanted(camera, Vector3(0.0, 0.0, -5.0), 25.0, false))
+	_check("world model: a hand past the range is not", not ZeeWorldModel.wall_probe_wanted(camera, Vector3(0.0, 0.0, -40.0), 25.0, false))
+	_check("world model: range 0 probes at any distance", ZeeWorldModel.wall_probe_wanted(camera, Vector3(0.0, 0.0, -400.0), 0.0, false))
+	_check("world model: a hand behind the camera is not probed", not ZeeWorldModel.wall_probe_wanted(camera, Vector3(0.0, 0.0, 5.0), 25.0, false))
+	_check("world model: wall_probe_offscreen probes behind too", ZeeWorldModel.wall_probe_wanted(camera, Vector3(0.0, 0.0, 5.0), 25.0, true))
 
 
 ## A floor under a low eye (crouch, slide) is not an obstacle unless the view looks down at it.

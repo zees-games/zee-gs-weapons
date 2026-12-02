@@ -50,5 +50,8 @@ extends RefCounted
 ## 15: [ZeeShotFx] keeps finished tracers, flashes, impacts, marks and flash lights hidden for reuse
 ## ([member ZeeShotFx.pool_effects], default on; [member ZeeShotFx.pool_max_idle], 0 = unlimited) instead of a
 ## MeshInstance3D/OmniLight3D built and freed per shot; its describe()["pooled"].
-const LEVEL := 15
+## 16: [ZeeWorldModel] skips its wall probe for a hand past [member ZeeWorldModel.wall_probe_range] (25 m,
+## 0 = any distance) of the viewport's camera or outside its view ([member ZeeWorldModel.wall_probe_offscreen]);
+## [method ZeeWorldModel.wall_probe_wanted].
+const LEVEL := 16
 const OLDEST := 1
