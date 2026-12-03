@@ -85,8 +85,10 @@ static func probe(host: Node3D, reach: float, mask: int, ignore_characters: bool
 
 
 ## [method probe] from an eye transform and a physics space, so a server with no view model asks the same question.
+## [param sides_if_blocked] true skips the four side rays when the two main rays find no obstruction (depth 0, sides stay 0), for a caller that
+## drops the sides at depth 0 ([method barrel_turn]); most calls find a clear view, so that is four casts saved.
 static func probe_from(space: PhysicsDirectSpaceState3D, eye: Transform3D, reach: float, mask: int, ignore_characters: bool, exclude: Array[RID],
-		muzzle_dir: Vector3, margin: float, cap: float, floor_look: float, spread: float = 0.0, cast_radius: float = 0.0) -> Dictionary:
+		muzzle_dir: Vector3, margin: float, cap: float, floor_look: float, spread: float = 0.0, cast_radius: float = 0.0, sides_if_blocked: bool = false) -> Dictionary:
 	var out := {"depth": 0.0, "normal": Vector3.ZERO, "sides": {"up": 0.0, "down": 0.0, "left": 0.0, "right": 0.0}}
 	if space == null or reach <= 0.01:
 		return out
@@ -126,7 +128,7 @@ static func probe_from(space: PhysicsDirectSpaceState3D, eye: Transform3D, reach
 			elif best_normal == Vector3.ZERO:
 				best = INF
 	out["depth"] = obstruction(reach, best, margin, cap)
-	if spread > 0.0:
+	if spread > 0.0 and not (sides_if_blocked and out["depth"] <= 0.0):
 		var cb := eye.basis
 		var offsets := {"up": cb.y, "down": -cb.y, "left": -cb.x, "right": cb.x}
 		var sides: Dictionary = out["sides"]
@@ -280,7 +282,7 @@ static func barrel_turn(space: PhysicsDirectSpaceState3D, eye: Transform3D, muzz
 	var to_muzzle: Vector3 = eye.basis * muzzle
 	var reach := reach_of(dist, view_scale, w["reach"])
 	var hit := probe_from(space, eye, reach, mask, ignore_characters, exclude, to_muzzle / dist, w["margin"], w["max"],
-		w["floor_look"], w["spread"] / maxf(view_scale, 0.1), w["cast"])
+		w["floor_look"], w["spread"] / maxf(view_scale, 0.1), w["cast"], true)
 	var depth: float = hit["depth"]
 	if depth <= 0.0:
 		return Basis.IDENTITY

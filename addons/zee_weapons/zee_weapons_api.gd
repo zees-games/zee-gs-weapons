@@ -53,5 +53,7 @@ extends RefCounted
 ## 16: [ZeeWorldModel] skips its wall probe for a hand past [member ZeeWorldModel.wall_probe_range] (25 m,
 ## 0 = any distance) of the viewport's camera or outside its view ([member ZeeWorldModel.wall_probe_offscreen]);
 ## ZeeWorldModel.WallRay.wanted.
-const LEVEL := 16
+## 17: [method ZeeWallSlam.probe_from] takes `sides_if_blocked` (no side rays when nothing obstructs); [method ZeeWallSlam.barrel_turn],
+## the per-tick wall shot aim, uses it and casts two rays instead of six on a clear view. Same result.
+const LEVEL := 17
 const OLDEST := 1
