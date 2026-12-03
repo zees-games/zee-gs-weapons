@@ -77,6 +77,15 @@ var weapons: Dictionary = {}
 ## Weapon id (String) -> keys a weapon's own profile sets (`extra: params: ads:`); below the server's `weapons`, above the default.
 var def_rows: Dictionary = {}
 
+## The keys [method wall_for] answers with, and their `wall_` names, built once.
+const WALL_KEYS: PackedStringArray = ["reach", "margin", "stiffness", "damping", "push", "nudge", "max", "floor_look", "lean", "spread", "lean_rate", "cast", "impulse"]
+const WALL_NAMES: PackedStringArray = ["wall_reach", "wall_margin", "wall_stiffness", "wall_damping", "wall_push", "wall_nudge", "wall_max", "wall_floor_look", "wall_lean", "wall_spread", "wall_lean_rate", "wall_cast", "wall_impulse"]
+
+## Weapon id (String) -> its [method wall_for] answer; emptied by every change made through this class's methods.
+var _wall_cache: Dictionary = {}
+## Weapon id (String) -> the `params["ads"]` value [method set_def_row] last took, so the row handed over every tick is checked once.
+var _def_src: Dictionary = {}
+
 
 static func defaults() -> Dictionary:
 	var out := {}
@@ -132,6 +141,7 @@ func set_value(id: StringName, key: String, value: Variant) -> bool:
 	if clean == null:
 		GSLog.warn(CHANNEL, "ads value refused", {"key": key, "value": str(value), "weapon": id})
 		return false
+	_wall_cache.clear()
 	if id == &"":
 		base[key] = clean
 	else:
@@ -143,15 +153,25 @@ func set_value(id: StringName, key: String, value: Variant) -> bool:
 
 ## The effective value of [param key] for [param id]: its override, else the default.
 func value_for(id: StringName, key: String) -> Variant:
-	var row: Dictionary = weapons.get(String(id), {})
-	if row.has(key):
-		return row[key]
-	var own: Dictionary = def_rows.get(String(id), {})
-	return own.get(key, base.get(key, SPECS[key]["default"]))
+	var sid := String(id)
+	var row: Variant = weapons.get(sid)
+	if row != null and (row as Dictionary).has(key):
+		return (row as Dictionary)[key]
+	var own: Variant = def_rows.get(sid)
+	if own != null and (own as Dictionary).has(key):
+		return (own as Dictionary)[key]
+	if base.has(key):
+		return base[key]
+	return SPECS[key]["default"]
 
 
 ## Takes a weapon def's `params["ads"]` as that weapon's profile-owned values; keys out of range or unknown are dropped.
 func set_def_row(id: StringName, row: Variant) -> void:
+	var sid := String(id)
+	if _def_src.has(sid) and is_same(_def_src[sid], row):
+		return
+	_def_src[sid] = row
+	_wall_cache.clear()
 	var clean := {}
 	if row is Dictionary:
 		var scratch := ZeeAdsRules.new()
@@ -159,9 +179,9 @@ func set_def_row(id: StringName, row: Variant) -> void:
 			if scratch.set_value(&"x", key, (row as Dictionary)[key]):
 				clean[key] = scratch.weapons["x"][key]
 	if clean.is_empty():
-		def_rows.erase(String(id))
+		def_rows.erase(sid)
 	else:
-		def_rows[String(id)] = clean
+		def_rows[sid] = clean
 
 
 func enabled_for(id: StringName) -> bool:
@@ -283,10 +303,17 @@ func wall_shot_for(id: StringName) -> bool:
 
 ## The wall response's numbers for [param id]: reach (share of the gun's real length), margin (m), stiffness, damping,
 ## push (back, with approach speed), nudge (up and sideways, slow), max (m), floor_look (degrees down before the floor counts), lean (strength of the tilt toward or away from where the gun meets the wall), spread (m, how far above, below and beside the muzzle the lean probes sample) lean_rate (1/s, how fast the lean eases), cast (m, radius of the sphere swept along the gun; 0 = rays only) and impulse (how far walking into the wall and strafing along it shove the gun).
+## The answer is built once per weapon and shared (read-only) until a value changes.
 func wall_for(id: StringName) -> Dictionary:
+	var sid := String(id)
+	var hit: Variant = _wall_cache.get(sid)
+	if hit != null:
+		return hit
 	var out := {}
-	for key: String in ["reach", "margin", "stiffness", "damping", "push", "nudge", "max", "floor_look", "lean", "spread", "lean_rate", "cast", "impulse"]:
-		out[key] = float(value_for(id, "wall_" + key))
+	for i in WALL_KEYS.size():
+		out[WALL_KEYS[i]] = float(value_for(id, WALL_NAMES[i]))
+	out.make_read_only()
+	_wall_cache[sid] = out
 	return out
 
 
@@ -339,6 +366,7 @@ func adopt_wire(text: String) -> bool:
 		return false
 	if text == to_wire():
 		return true
+	_wall_cache.clear()
 	for key: String in PREDICTED:
 		base[key] = SPECS[key]["default"]
 	for id: String in weapons:

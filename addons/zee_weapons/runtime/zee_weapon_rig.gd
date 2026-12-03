@@ -261,7 +261,7 @@ func wall_barrel(origin: Vector3, direction: Vector3, art: ZeeWeaponArt, speed: 
 	if node is CollisionObject3D:
 		exclude.append((node as CollisionObject3D).get_rid())
 	var mask := (_fx.collision_mask if _fx != null else wall_shot_mask) | wall_extra_mask
-	return ZeeWallSlam.barrel_turn(node.get_world_3d().direct_space_state, eye, art.hip_muzzle(arsenal.fitting_at(arsenal.current_slot()) if arsenal != null else null), ads_rules.view_scale_for(art.id),
+	return ZeeWallSlam.barrel_turn(node.get_world_3d().direct_space_state, eye, art.hip_muzzle(arsenal.fitting_ref(arsenal.current_slot()) if arsenal != null else null), ads_rules.view_scale_for(art.id),
 		ads_rules.wall_for(art.id), 1.0, 1.0, speed, aim, mask, true, exclude, strafe)
 
 
@@ -371,7 +371,15 @@ func _simulate_aimed(command: GSWeaponCommand, context: GSWeaponContext) -> GSWe
 	if ramp < fire_min and (command.buttons & GSWeaponCommand.BUTTON_ATTACK) != 0:
 		command = command.duplicate_command()
 		command.buttons &= ~GSWeaponCommand.BUTTON_ATTACK
-	var kept := [b.spread, b.spread_moving, b.spread_airborne, b.bloom, b.recoil_pitch, b.recoil_yaw, b.spread_aim, b.recoil_aim]
+	# Locals, not an array: this runs every aimed tick.
+	var kept_spread := b.spread
+	var kept_moving := b.spread_moving
+	var kept_airborne := b.spread_airborne
+	var kept_bloom := b.bloom
+	var kept_pitch := b.recoil_pitch
+	var kept_yaw := b.recoil_yaw
+	var kept_spread_aim := b.spread_aim
+	var kept_recoil_aim := b.recoil_aim
 	var rk := lerpf(1.0, ads_rules.recoil_for(def.id), ramp)
 	b.recoil_pitch *= rk
 	b.recoil_yaw *= rk
@@ -381,14 +389,14 @@ func _simulate_aimed(command: GSWeaponCommand, context: GSWeaponContext) -> GSWe
 	b.bloom *= k
 	_ease_class_aim(b, def, ramp)
 	var outcome := arsenal.simulate_tick(command, context, _previous_command)
-	b.spread = kept[0]
-	b.spread_moving = kept[1]
-	b.spread_airborne = kept[2]
-	b.bloom = kept[3]
-	b.recoil_pitch = kept[4]
-	b.recoil_yaw = kept[5]
-	b.spread_aim = kept[6]
-	b.recoil_aim = kept[7]
+	b.spread = kept_spread
+	b.spread_moving = kept_moving
+	b.spread_airborne = kept_airborne
+	b.bloom = kept_bloom
+	b.recoil_pitch = kept_pitch
+	b.recoil_yaw = kept_yaw
+	b.spread_aim = kept_spread_aim
+	b.recoil_aim = kept_recoil_aim
 	if outcome.used and outcome.kind == GSWeaponOutcome.KIND_SHOT:
 		_tag_aimed_shots(outcome, art != null and art.aim_scoped)
 	return outcome
@@ -522,6 +530,7 @@ func _update_presentation(tick: int) -> void:
 			_world.equip(art)
 
 		_shown_fit = ""
+		_shown_fit_known = false
 		equipped.emit(id)
 		if _fx != null and _fx_origin_known and id != &"":
 			_fx.play_equip(_listen_at(), def != null and ZeeWeaponIds.TAG_THROWN in def.tags, id)
@@ -545,10 +554,19 @@ func _update_presentation(tick: int) -> void:
 func _show_fitting() -> void:
 	if _world != null:
 		_world.attachments = arsenal.attachments
-	var fitting := arsenal.fitting_at(arsenal.current_slot())
-	if fitting.key() == _shown_fit:
+	# The slot's fitting is replaced, never edited, when it changes: the same slot and object means nothing to show.
+	var slot := arsenal.current_slot()
+	var held := arsenal.fitting_ref(slot)
+	if _shown_fit_known and slot == _shown_fit_slot and held == _shown_fit_ref:
 		return
-	_shown_fit = fitting.key()
+	_shown_fit_known = true
+	_shown_fit_slot = slot
+	_shown_fit_ref = held
+	var fitting := arsenal.fitting_at(slot)
+	var key := fitting.key()
+	if key == _shown_fit:
+		return
+	_shown_fit = key
 	if _view != null:
 		_view.set_fitting(fitting)
 	if _world != null:

@@ -393,3 +393,21 @@ func _wall_arms() -> void:
 	camera.queue_free()
 	wall.queue_free()
 	_end()
+
+
+## wall_for is built once per weapon and rebuilt after any change; a def row handed over again is not re-read.
+func _wall_numbers_cache() -> void:
+	var cached := ZeeAdsRules.new()
+	var w1 := cached.wall_for(&"rifle")
+	_check("wall numbers are shared between calls", is_same(w1, cached.wall_for(&"rifle")) and w1.is_read_only()
+		and is_equal_approx(float(w1["reach"]), float(ZeeAdsRules.SPECS["wall_reach"]["default"])))
+	var _t7 := cached.set_value(&"rifle", "wall_reach", 0.5)
+	var row := {"wall_margin": 0.1}
+	cached.set_def_row(&"rifle", row)
+	cached.set_def_row(&"rifle", row)
+	var w2 := cached.wall_for(&"rifle")
+	_check("and rebuilt after a change", not is_same(w1, w2) and is_equal_approx(float(w2["reach"]), 0.5) and is_equal_approx(float(w2["margin"]), 0.1))
+	cached.set_def_row(&"rifle", {"wall_margin": 0.2})
+	_check("a new def row replaces the old one", is_equal_approx(float(cached.wall_for(&"rifle")["margin"]), 0.2))
+	cached.set_def_row(&"rifle", null)
+	_check("and no row leaves the default", is_equal_approx(float(cached.wall_for(&"rifle")["margin"]), float(ZeeAdsRules.SPECS["wall_margin"]["default"])))

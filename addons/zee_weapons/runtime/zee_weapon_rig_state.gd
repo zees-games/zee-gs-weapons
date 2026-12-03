@@ -127,6 +127,10 @@ var _charge_started: int = -1
 ## The weapon the presentation is currently showing, so it is only rebuilt on a change.
 var _shown: StringName = &""
 var _shown_fit: String = ""
+## The slot and fitting object [member _shown_fit] was read from, so an unchanged fitting costs no copy.
+var _shown_fit_known: bool = false
+var _shown_fit_slot: int = 0
+var _shown_fit_ref: GSWeaponFitting = null
 
 ## The tick most recently simulated, so a signal handler knows when it fired.
 ## Arsenal signals carry no tick; a handler reading a clock would be wrong during a replay.
