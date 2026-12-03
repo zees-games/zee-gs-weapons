@@ -96,6 +96,26 @@ static func _deferred_from_cmdline() -> bool:
 	return true
 
 
+## gs-core's GSLoadGate.warm_lights bits for play: omni, spot and shadowed (gs-core 62). Set by name, so an older core still runs.
+const PLAY_LIGHTS := 7
+## gs-weapon's API level with GSWeaponMuzzle.warm_items.
+const MUZZLE_WARM_LEVEL := 73
+
+
+## What play first draws, warmed under the cover: the shot's flash, [ZeeShotFx]' marks and [param extra],
+## each also lit by an omni, a spot and a shadowed light (a first lamp compiled 22-28 programs in one frame).
+static func warm_play(gate: Object, extra: Array = []) -> void:  # perf-lint: allow untyped_array warm_up takes mixed Material/Mesh items
+	if gate == null:
+		return
+	gate.set(&"warm_lights", PLAY_LIGHTS)  # perf-lint: allow dynamic_call once at load, older gs-core
+	var items: Array = ZeeShotFx.warm()  # perf-lint: allow untyped_array once at load
+	if GSAddonApi.build_level("gs_weapon") >= MUZZLE_WARM_LEVEL:
+		items.append_array((GSWeaponMuzzle as Script).call(&"warm_items"))  # perf-lint: allow dynamic_call once at load, older gs-weapon
+	items.append_array(extra)
+	if gate.has_method(&"warm_up"):  # perf-lint: allow has_method once at load
+		gate.call(&"warm_up", items)  # perf-lint: allow dynamic_call once at load
+
+
 ## True where a warm is worth the frames: it draws nothing headless, and an open gate has no cover.
 static func wanted(gate: Object) -> bool:
 	return gate != null and not GSPlatform.is_headless() and not bool(gate.call(&"is_open"))

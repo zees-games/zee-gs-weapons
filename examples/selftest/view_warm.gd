@@ -31,6 +31,7 @@ class HoldGate:
 class WarmGate:
 	extends RefCounted
 	var items: Array = []
+	var warm_lights: int = 0
 
 	func warm_up(more: Array) -> void:
 		items.append_array(more)
@@ -89,7 +90,21 @@ func run() -> void:
 	spare.free()
 	cam.free()
 	live.free()
+	_play()
 	_split(ids)
+
+
+## warm_play: the shot fx, the flash and a game's own items go to the gate with the play light variants asked for.
+func _play() -> void:
+	var gate := WarmGate.new()
+	var own := StandardMaterial3D.new()
+	ZeeWeaponViewWarm.warm_play(gate, [own])
+	var fx := ZeeShotFx.warm().size()
+	suite._check("warm_play hands the shot fx and the game's own items to the gate (%d items, %d fx)" % [gate.items.size(), fx],
+		gate.items.size() >= fx + 1 and gate.items.has(own))
+	suite._check("and asks for the omni, spot and shadowed light variants", gate.warm_lights == ZeeWeaponViewWarm.PLAY_LIGHTS)
+	ZeeWeaponViewWarm.warm_play(null)
+	suite._check("and a null gate is a no-op", true)
 
 
 ## start_split: the held weapons hold the gate, the rest wait for it to open, and a weapon equipped first is skipped.

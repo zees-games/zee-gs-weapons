@@ -58,5 +58,7 @@ extends RefCounted
 ## 18: [ZeeWeaponRig] extends gs-weapon's [GSWeaponRig] (needs gs-weapon API 75), so a host holds a typed rig and calls
 ## [method ZeeWeaponRig.simulate_tick], [method ZeeWeaponRig.would_idle] and [method ZeeWeaponRig.current_def] directly; the kept
 ## previous command is copied in place (no command allocated per tick) and the wall shot reads the def once. Same behaviour.
-const LEVEL := 18
+## 19: [method ZeeWeaponViewWarm.warm_play]: the first shot's flash, shot fx and the play light variants (gs-core 62
+## `warm_lights`) for the loading cover's warm-up, one call for every zee weapon game (was a copy in Prop Hunt and Zombie Zone).
+const LEVEL := 19
 const OLDEST := 1
