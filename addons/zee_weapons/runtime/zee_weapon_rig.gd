@@ -168,7 +168,10 @@ func current_def() -> GSWeaponDef:
 
 
 func current_art() -> ZeeWeaponArt:
-	var def := current_def()
+	return _art_for(current_def())
+
+
+static func _art_for(def: GSWeaponDef) -> ZeeWeaponArt:
 	return ZeeWeaponArtTable.table().get(def.id, null) if def != null else null
 
 
@@ -216,7 +219,7 @@ func simulate_tick(
 	_advance_charge(command, tick)
 	_update_presentation(tick)
 
-	_previous_command = command.duplicate_command()
+	_keep_previous(command)
 	return outcome
 
 
@@ -240,9 +243,13 @@ var _drive_strafe: float = 0.0
 
 ## Turns [member GSWeaponContext.direction] to where a wall has pushed the barrel, recomputed each tick from the carrier's eye, aim and speed so a server, a prediction and a replay agree without the rendered pose. The origin stays the eye: a muzzle inside the wall would shoot through it.
 func _aim_along_wall_barrel(context: GSWeaponContext) -> void:
+	if ads_rules == null or not (_player is Node3D):
+		return
 	var def := current_def()
-	var art := current_art()
-	if def == null or art == null or ads_rules == null or not ads_rules.wall_shot_for(def.id) or not (_player is Node3D):
+	if def == null or not ads_rules.wall_shot_for(def.id):
+		return
+	var art := _art_for(def)
+	if art == null:
 		return
 	var turn := wall_barrel(context.origin, context.direction, art, context.speed, ads_progress(), float(context.extra.get(&"strafe", _drive_strafe)))
 	if turn != Basis.IDENTITY:
@@ -321,7 +328,7 @@ func _idle_after(command: GSWeaponCommand, tick: int) -> void:
 
 	# The previous command is only read for its buttons and slot; copy it only when they differ.
 	if _previous_command == null or _previous_command.buttons != 0 or _previous_command.slot != command.slot:
-		_previous_command = command.duplicate_command()
+		_keep_previous(command)
 
 
 ## [method simulate_idle_row] on a server joined to gs-sim's [code]GSSimWeaponIdleBatch[/code] (gs-weapon API 57): appends
@@ -400,16 +407,6 @@ func _simulate_aimed(command: GSWeaponCommand, context: GSWeaponContext) -> GSWe
 	if outcome.used and outcome.kind == GSWeaponOutcome.KIND_SHOT:
 		_tag_aimed_shots(outcome, art != null and art.aim_scoped)
 	return outcome
-
-
-## The class's aim factors and hip spread (gs-weapon switches both the instant the aim bit is set) follow the sights' ramp.
-static func _ease_class_aim(b: GSWeaponBallistics, def: GSWeaponDef, ramp: float) -> void:
-	var klass := GSWeaponAccuracyClass.resolve(b.accuracy_class, def.tags, def.id)
-	var factor := lerpf(1.0, b.accuracy("spread_aim", klass), ramp)
-	b.spread_aim = factor
-	# The factor scales the whole cone, so divide it out of the hip term to leave hip * (1 - ramp).
-	b.spread += b.accuracy("spread_hip", klass) * (1.0 - ramp) / maxf(factor, 0.001)
-	b.recoil_aim = lerpf(1.0, b.accuracy("recoil_aim", klass), ramp)
 
 
 ## The aim facts [method _tag_aimed_shots] put on a shot, for a stat rule: `ads_progress` (-1 when untagged) and `quickscope`.

@@ -55,5 +55,8 @@ extends RefCounted
 ## ZeeWorldModel.WallRay.wanted.
 ## 17: [method ZeeWallSlam.probe_from] takes `sides_if_blocked` (no side rays when nothing obstructs); [method ZeeWallSlam.barrel_turn],
 ## the per-tick wall shot aim, uses it and casts two rays instead of six on a clear view. Same result.
-const LEVEL := 17
+## 18: [ZeeWeaponRig] extends gs-weapon's [GSWeaponRig] (needs gs-weapon API 75), so a host holds a typed rig and calls
+## [method ZeeWeaponRig.simulate_tick], [method ZeeWeaponRig.would_idle] and [method ZeeWeaponRig.current_def] directly; the kept
+## previous command is copied in place (no command allocated per tick) and the wall shot reads the def once. Same behaviour.
+const LEVEL := 18
 const OLDEST := 1

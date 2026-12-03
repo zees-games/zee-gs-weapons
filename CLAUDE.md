@@ -57,6 +57,7 @@ Short forms; the reasoning is in the linked file.
 - The bash is the rig's own state machine; gs-weapon is not forked. [design](docs/design.md#the-alt-fire-is-not-a-fork)
 - The previous command's buttons and the bash cooldown are in the rig's snapshot. [design](docs/design.md#what-the-rig-counts-and-why)
 - An idle tick (no button, nothing under way) builds no full context: the rig installs `idle_posture` on its arsenal (needs gs-weapon API 23). [design](docs/design.md#what-the-rig-counts-and-why)
+- `ZeeWeaponRig` extends gs-weapon's `GSWeaponRig` (needs gs-weapon API 75): a host types its rig as `GSWeaponRig` and calls `simulate_tick` / `would_idle` / `current_def` directly, never by name.
 - The holster is seen by `is_switching()` going true; `switched` fires between holster and deploy. [design](docs/design.md#what-the-rig-counts-and-why)
 - `player_ref` resolves on a SERVER rig too; a rig without a carrier is handed a context from the eye, not the camera. [design](docs/design.md#the-rig-needs-its-player-on-every-role)
 - Shots replicate as a four-bit counter in the snapshot; compare with wrap-aware `uses_between()`. [design](docs/design.md#replication-is-a-counter-not-an-event)

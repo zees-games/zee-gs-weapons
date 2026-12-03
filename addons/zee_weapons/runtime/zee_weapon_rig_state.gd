@@ -1,5 +1,5 @@
 @tool
-extends Node
+extends GSWeaponRig
 
 ## Exports and state of ZeeWeaponRig, split out for file size; no behaviour lives here.
 
@@ -77,9 +77,7 @@ var ads_rules: ZeeAdsRules = null:
 			_view.ads_rules = value
 
 
-## The arsenal, once [method setup] has run.
-## Public because [ZeeWeaponNet] reads it by name and a HUD asks it about ammunition.
-var arsenal: GSWeaponArsenal = null
+# The arsenal ([member GSWeaponRig.arsenal], gs-weapon API 75), once [method setup] has run; [ZeeWeaponNet] and a HUD read it.
 
 ## Uses so far, for the replication counter. Wraps in [ZeeWeaponNet], not here.
 var fire_seq: int = 0
@@ -142,3 +140,20 @@ var _was_switching: bool = false
 var _previous_command: GSWeaponCommand = null
 var _replaying: bool = false
 var _ready_for_use: bool = false
+
+
+## Copies [param command] into the kept previous command in place (gs-weapon API 75): no command allocated per tick.
+func _keep_previous(command: GSWeaponCommand) -> void:
+	if _previous_command == null:
+		_previous_command = GSWeaponCommand.new()
+	_previous_command.copy_from(command)
+
+
+## The class's aim factors and hip spread (gs-weapon switches both the instant the aim bit is set) follow the sights' ramp.
+static func _ease_class_aim(b: GSWeaponBallistics, def: GSWeaponDef, ramp: float) -> void:
+	var klass := GSWeaponAccuracyClass.resolve(b.accuracy_class, def.tags, def.id)
+	var factor := lerpf(1.0, b.accuracy("spread_aim", klass), ramp)
+	b.spread_aim = factor
+	# The factor scales the whole cone, so divide it out of the hip term to leave hip * (1 - ramp).
+	b.spread += b.accuracy("spread_hip", klass) * (1.0 - ramp) / maxf(factor, 0.001)
+	b.recoil_aim = lerpf(1.0, b.accuracy("recoil_aim", klass), ramp)
