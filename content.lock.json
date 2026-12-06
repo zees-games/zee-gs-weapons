@@ -7,9 +7,9 @@
 			"id": "gamemann/zee-gs-weapons",
 			"into": "",
 			"kind": "pack",
-			"manifest_sha256": "d1c1a1037e8001d719a5622d4b4d9992ed5e5befcda73138d1984b0a2e439767",
+			"manifest_sha256": "01ce532c74fd51ecaa216b8f6bda51da0932fb67b32503db3853a59763e535ab",
 			"optional": false,
-			"version": "0.1.67"
+			"version": "0.1.77"
 		}
 	]
 }
