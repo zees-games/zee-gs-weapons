@@ -58,6 +58,24 @@ Every blaster can also bash with the alt-fire button. Weapons differ in how they
 *Rates are the time between shots and ignore reloading; rpm is the cyclic rate of an automatic weapon.*
 <!-- /gen_readme:summary -->
 
+## Download / Getting started
+
+This is a content pack for a GameSpice game, not a standalone download. Install [Godot 4.7](https://godotengine.org/download), then let [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) clone the game and link this pack into it:
+
+```bash
+git clone https://github.com/gamespice-platform/bootstrap.git
+cd gs-bootstrap
+./bootstrap.sh
+```
+
+A ready-to-play bundle is not available yet; it is planned with the games' next release.
+
+## What's in it
+
+| What | Count | Which |
+| --- | --- | --- |
+| Weapons (`provides.json`) | 27 |  |
+
 ## What it adds to gs-weapon
 
 gs-weapon decides when a weapon fires, reloads and switches, but draws nothing. This pack is the part you see and hear.
