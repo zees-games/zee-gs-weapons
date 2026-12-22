@@ -60,5 +60,8 @@ extends RefCounted
 ## previous command is copied in place (no command allocated per tick) and the wall shot reads the def once. Same behaviour.
 ## 19: [method ZeeWeaponViewWarm.warm_play]: the first shot's flash, shot fx and the play light variants (gs-core 62
 ## `warm_lights`) for the loading cover's warm-up, one call for every zee weapon game (was a copy in Prop Hunt and Zombie Zone).
-const LEVEL := 19
+## 20: groups.json and `zee_weapon_groups.gd` (`groups_for(ids)`): a web client fetches the models of the weapons its game
+## hands out instead of all of them. A model whose group was not fetched fails quietly in [ZeeModelCache]; while
+## [method ZeeModelCache.late_pending] the views equip it again once it has come, and the view warm-up waits.
+const LEVEL := 20
 const OLDEST := 1

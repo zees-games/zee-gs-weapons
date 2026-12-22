@@ -30,6 +30,7 @@ extends Node3D
 const Dress := preload("zee_attachment_dress.gd")
 const WallRay := preload("zee_world_wall_ray.gd")
 const WatchedMag := preload("zee_watched_magazine.gd")
+const LateModel := preload("zee_late_model.gd")
 
 const RECOIL_SHARE := 0.35
 
@@ -271,6 +272,7 @@ func equip(art: ZeeWeaponArt) -> GSResult:
 	_weapon = art_provider.instantiate(art.model_path)
 
 	if _weapon == null:
+		LateModel.again(self, art)
 		return GSResult.fail(
 			GSError.CODE_IO, "No model for %s." % String(art.id), art.model_path
 		)

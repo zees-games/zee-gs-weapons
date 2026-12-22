@@ -5,6 +5,7 @@ extends "zee_view_model_magazine.gd"
 const ReloadParts := preload("zee_reload_parts.gd")
 const Dress := preload("zee_attachment_dress.gd")
 const HipHold := preload("zee_hip_hold.gd")
+const LateModel := preload("zee_late_model.gd")
 const ReloadProps := preload("zee_reload_props.gd")
 
 ## The weapon you see in your own hands. Parent it to the camera; it is told what happened (on_used, on_reload_started)
@@ -243,6 +244,7 @@ func equip(art: ZeeWeaponArt) -> GSResult:
 	_weapon = art_provider.instantiate(art.model_path)
 
 	if _weapon == null:
+		LateModel.again(self, _source_art)
 		return GSResult.fail(
 			GSError.CODE_IO, "No model for %s." % String(art.id), art.model_path
 		)
@@ -262,7 +264,8 @@ func equip(art: ZeeWeaponArt) -> GSResult:
 			_magazine = _add_part(art.magazine_path, art.magazine_transform())
 		else:
 			_magazine = _add_built(ReloadParts.build(art.magazine_part), art.magazine_transform())
-		_magazine.visible = _magazine_at_rest()
+		if _magazine != null:
+			_magazine.visible = _magazine_at_rest()
 
 	for part in Dress.art_parts(art, _holder):
 		_set_on_top(part)

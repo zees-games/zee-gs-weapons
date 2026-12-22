@@ -85,9 +85,15 @@ static func scene(path: String) -> GSResult:
 			+ "mounted before it can be drawn."
 		)
 
+	var unimported := _unimported(real)
+
+	# A pack's file list was narrowed to some weapons (groups.json): the `.import` came, the model it names did not.
+	if unimported and not FileAccess.file_exists(real):
+		return GSResult.fail(GSError.CODE_IO, "%s is in a download group this client did not fetch." % real)
+
 	# `.deps` (a CI runner's clones of the packs) is `.gdignore`d, so the engine never imported the glb and
 	# `load` has nothing to open; read the file itself.
-	var loaded: Variant = _pack_glb(ProjectSettings.globalize_path(real)) if _unimported(real) else load(real)
+	var loaded: Variant = _pack_glb(ProjectSettings.globalize_path(real)) if unimported else load(real)
 
 	if not (loaded is PackedScene):
 		return GSResult.fail(
@@ -184,6 +190,15 @@ static func warm(paths: Array) -> int:
 	return cached
 
 
+const LATE_PENDING := "gs_cloud/late_groups/pending"
+
+
+## True while a web client is still fetching the download groups its first overlay left out (gs-cloud's
+## GSCloudAddonSet.mark_late_pending). A view whose model is missing then tries again once it is false.
+static func late_pending() -> bool:
+	return bool(ProjectSettings.get_setting(LATE_PENDING, false))
+
+
 ## A fresh instance of the model at [param path], or null.
 ##
 ## [b]Returns null rather than failing loudly for a missing model[/b], because a missing
@@ -195,7 +210,8 @@ static func instantiate(path: String) -> Node3D:
 	var res := scene(path)
 
 	if not res.ok:
-		if not _complained.has(path):
+		# Still on its way: the view that asked tries again once the group is mounted.
+		if not late_pending() and not _complained.has(path):
 			_complained[path] = true
 			GSLog.warn(
 				CHANNEL,
@@ -235,8 +251,9 @@ static func bounds(path: String) -> AABB:
 		for i in range(boxes.size()):
 			box = boxes[i] if i == 0 else box.merge(boxes[i])
 		node.queue_free()
+		# Only a model that was there is remembered: one still downloading is measured when it has come.
+		_bounds[path] = box
 
-	_bounds[path] = box
 	return box
 
 

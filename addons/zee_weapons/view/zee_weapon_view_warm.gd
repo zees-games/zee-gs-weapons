@@ -249,7 +249,7 @@ func _to_play() -> void:
 		GSLog.info("zee_view_warm", "held weapon views built; the rest follow in play", {"weapons": built, "later": _later.size(),
 			"msec": _held_msec, "build_msec": build_msec, "worst_msec": _worst_msec, "worst": _worst_id})
 	# The later files are asked for only now, so they never take the loader's threads from the map's own loads.
-	if _threaded:
+	if _threaded and not ZeeModelCache.late_pending():
 		_request_models(_later)
 	_arts = _later
 	_later = []
@@ -352,7 +352,7 @@ func _tick() -> void:
 ## One step in play while the gate is open: a sight-measure step in [member play_slice_msec], or one weapon built and
 ## drawn by its own GSRenderWarmup, then [member play_gap_frames] frames off. A closed gate (a new map) pauses it.
 func _play_tick() -> void:
-	if not bool(_gate.call(&"is_open")):
+	if not bool(_gate.call(&"is_open")) or ZeeModelCache.late_pending():
 		_wait_frames = play_delay_frames
 		return
 	if _wait_frames > 0:
