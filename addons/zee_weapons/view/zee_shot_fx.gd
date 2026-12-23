@@ -1,7 +1,5 @@
 class_name ZeeShotFx
-extends "zee_shot_fx_audio.gd"
-
-const ShotFxPool := preload("zee_shot_fx_pool.gd")
+extends "zee_shot_fx_native.gd"
 
 ## What a shot looks and sounds like: a tracer to where it landed, a flash at the muzzle,
 ## a spark where it struck, and the report.
@@ -41,8 +39,8 @@ const MAX_LIVE := 48
 ## it has its own budget: sharing [constant MAX_LIVE] let a held minigun evict its own tracers.
 const MAX_MARKS := 32
 
-## How long a mark stays on a wall, in seconds, the last quarter of it fading.
-const MARK_LIFE := 8.0
+## The drawing steps gs-sim takes over; a subclass that overrides one keeps the script's.
+const STEPS: PackedStringArray = ["_animate", "_advance_shells", "_advance_marks", "_distance_scale", "_screen_width"]
 
 ## Put a node in this group to have a shot that lands on it drawn as a hit on a body (a red
 ## burst, no mark), whatever its class. A character, a ragdoll's bone and this group are bodies.
@@ -125,11 +123,6 @@ var first_person_flash_scale: float = 1.0
 ## How far a tracer is drawn when nothing is hit, in metres.
 @export_range(5.0, 1000.0, 1.0) var miss_distance: float = 120.0
 
-## Keep finished effect nodes hidden for the next shot (zee_shot_fx_pool.gd), at most
-## [member pool_max_idle] per pool (0 = unlimited; MAX_LIVE and MAX_MARKS bound it anyway).
-@export var pool_effects: bool = true
-@export_range(0, 512) var pool_max_idle: int = 0
-
 ## Physics layers the presentation ray stops on.
 @export_flags_3d_physics var collision_mask: int = 0xFFFFFFFF
 
@@ -137,20 +130,8 @@ var first_person_flash_scale: float = 1.0
 ## owns this, see [method exclude_carrier].
 var exclude: Array[RID] = []
 
-## What each effect still alive is: {node, age, life, kind, ...}.
-var _live: Array[Dictionary] = []
-
 ## Pooled gs-fx flashes by `category/size name/first person`.
 var _pack_flashes: Dictionary = {}
-
-## Spent cases in the air: {node, pos, vel, spin, basis, age, delay}. Finished nodes wait,
-## hidden, in [member _shell_pool] and are never freed until the carrier is.
-var _shells: Array[Dictionary] = []
-var _shell_pool: Array[MeshInstance3D] = []
-var _pool := ShotFxPool.new(self)  # finished effect meshes and flash lights, see pool_effects
-
-## The marks on the world still showing: {node, age, size}. See [constant MAX_MARKS].
-var _marks: Array[Dictionary] = []
 
 ## Where and when (msec) the last body was drawn hit, so a confirmation of the same hit
 ## arriving from the server ([method play_body_hit]) does not draw it twice.
@@ -331,8 +312,7 @@ func play_eject(port: Transform3D, id: StringName, speed_scale: float = 1.0) -> 
 		node = _mesh(_shell_mesh_unit(), _brass_mat())
 	else:
 		# Out of pool: the oldest case is the one nobody is looking at.
-		var oldest: Dictionary = _shells.pop_front()
-		node = oldest["node"]
+		node = _pop_oldest_shell()
 	if node == null or not is_instance_valid(node):
 		return
 
@@ -343,7 +323,7 @@ func play_eject(port: Transform3D, id: StringName, speed_scale: float = 1.0) -> 
 	var up := port.basis.y.normalized()
 	var back := port.basis.z.normalized()
 	var speed := randf_range(1.0, 1.5) * speed_scale
-	_shells.append({
+	_add_shell({
 		"node": node,
 		"pos": port.origin,
 		"vel": (out * 1.0 + up * randf_range(0.5, 0.9) + back * randf_range(0.0, 0.35)) * speed,
@@ -355,6 +335,9 @@ func play_eject(port: Transform3D, id: StringName, speed_scale: float = 1.0) -> 
 
 
 func _advance_shells(delta: float) -> void:
+	if _native_shells != null:
+		_fly_shells_native(delta, shell_life)
+		return
 	var kept: Array[Dictionary] = []
 	for shell in _shells:
 		var node: MeshInstance3D = shell["node"]
@@ -454,6 +437,9 @@ func advance(delta: float) -> void:
 
 	if _live.is_empty():
 		return
+	if _native_fx != null:
+		_advance_live_native(delta)
+		return
 
 	var kept: Array[Dictionary] = []
 
@@ -473,6 +459,21 @@ func advance(delta: float) -> void:
 		kept.append(fx)
 
 	_live = kept
+
+
+## gs-sim draws the effects; a row it leaves to the script is drawn by [method _animate].
+func _advance_live_native(delta: float) -> void:
+	var out := _draw_live_native(delta)
+	for i: int in range(1 + int(out[0]), out.size(), 2):
+		var fx: Dictionary = _live[int(out[i])]
+		fx["age"] = out[i + 1] * float(fx["life"])
+		_animate(fx, fx["node"], out[i + 1])
+
+
+func _draws_itself() -> bool:
+	if get_script() == ZeeShotFx:
+		return false
+	return not ResourceLoader.exists(HOOKS_PATH) or load(HOOKS_PATH).overridden(self, ZeeShotFx, STEPS, "shot effects")
 
 
 func _animate(fx: Dictionary, node: Node3D, through: float) -> void:
@@ -520,24 +521,6 @@ func _animate(fx: Dictionary, node: Node3D, through: float) -> void:
 			node.global_position = (fx["origin"] as Vector3) + (fx["drift"] as Vector3) * float(fx["age"])
 			node.scale = Vector3.ONE * float(fx["size"]) * far * (0.5 + through * 1.2)
 			node.transparency = 0.3 + through * 0.7
-
-
-func _advance_marks(delta: float) -> void:
-	var kept: Array[Dictionary] = []
-	for mark in _marks:
-		var node: Node3D = mark["node"]
-		if not is_instance_valid(node):
-			continue
-		mark["age"] = float(mark["age"]) + delta
-		var through := float(mark["age"]) / MARK_LIFE
-		if through >= 1.0:
-			_pool.retire(node, pool_effects, pool_max_idle)
-			continue
-		# Holds, then fades over its last quarter: a mark that fades from the start is gone
-		# before anybody looks at the wall.
-		node.transparency = clampf((through - 0.75) / 0.25, 0.0, 1.0)
-		kept.append(mark)
-	_marks = kept
 
 
 # --- Building effects -------------------------------------------------------
@@ -778,10 +761,8 @@ func _impact(at: Vector3, normal: Vector3, kind: StringName, mark: bool) -> void
 ## the group on the wall.
 func _mark(at: Vector3, facing: Vector3) -> void:
 	if _marks.size() >= MAX_MARKS:
-		var oldest: Dictionary = _marks.pop_front()
-		var old: Node3D = oldest["node"]
-		if is_instance_valid(old):
-			_pool.retire(old, pool_effects, pool_max_idle)
+		_tell_native_fx(&"pop_mark")
+		_pool.retire_fx(_marks.pop_front(), pool_effects, pool_max_idle)
 
 	var node := _mesh(_quad_mesh(), _mark_mat())
 	# A quad faces +Z: turn +Z onto the surface's normal, any roll.
@@ -794,16 +775,21 @@ func _mark(at: Vector3, facing: Vector3) -> void:
 	var spin := Basis(facing, randf() * TAU)
 	node.global_transform = Transform3D(spin * Basis(x * size, y * size, facing),
 		at + facing * 0.004)
+	_pick_native_fx()
 	_marks.append({"node": node, "age": 0.0})
+	_tell_native_mark(node)
 
 
 func _add(node: Node3D, fx: Dictionary) -> void:
 	if _live.size() >= MAX_LIVE:
+		_tell_native_fx(&"pop_front")
 		_pool.retire_fx(_live.pop_front(), pool_effects, pool_max_idle)
 
 	fx["node"] = node
 	fx["age"] = 0.0
+	_pick_native_fx()
 	_live.append(fx)
+	_push_native_fx(node, fx)
 
 
 func _mesh(mesh: Mesh, material: Material) -> MeshInstance3D:
