@@ -4,6 +4,7 @@ extends RefCounted
 ## No `class_name`: preloaded by path, as gs_weapon_iron_sight.gd is. The mesh is sliced along its centre line and swept from the top down.
 
 const IronSight := preload("res://addons/gs_weapon/view/gs_weapon_iron_sight.gd")
+const Native := preload("zee_sight_native.gd")
 
 ## Where the gun's front part starts, as a fraction of its length: the first thing hit from behind past it is a front post.
 const FRONT_FROM := 0.55
@@ -44,26 +45,16 @@ static func _profile(weapon: Node, space: Node3D, f: Vector3) -> Dictionary:
 	var corners := _corners(weapon, space)
 	if corners.is_empty():
 		return {}
-	var t_min := INF
-	var t_max := -INF
-	var s_min := INF
-	var s_max := -INF
-	var y_max := -INF
-	for p: Vector3 in corners:
-		var pt := p.dot(f)
-		var ps := p.dot(side)
-		t_min = minf(t_min, pt)
-		t_max = maxf(t_max, pt)
-		s_min = minf(s_min, ps)
-		s_max = maxf(s_max, ps)
-		y_max = maxf(y_max, p.y)
-	var length := t_max - t_min
-	if length <= 0.0:
+	var scan := _scan(corners, f, side)
+	if scan.is_empty():
 		return {}
-	var centre := (s_min + s_max) * 0.5
-	var segments := _slice(corners, f, side, centre)
+	var t_min: float = scan[0]
+	var t_max: float = scan[1]
+	var centre: float = scan[2]
+	var y_max: float = scan[3]
+	var hits: PackedFloat32Array = scan[4]
+	var length := t_max - t_min
 	var dy := SWEEP_DEPTH * length / STEPS
-	var hits := _sweep(segments, y_max, dy)
 	var top := 0
 	while top < STEPS and hits[top] == INF:
 		top += 1
@@ -90,6 +81,33 @@ static func _profile(weapon: Node, space: Node3D, f: Vector3) -> Dictionary:
 				found.merge({"post": true, "y": y_max - dy * (j + 0.5), "front_t": hits[j]}, true)
 			break
 	return found
+
+
+## `[t_min, t_max, centre, y_max, hits]` of [param corners] (three a triangle), or `[]` with no length: the extent along [param f],
+## the middle along [param side], the top, and [method _sweep]'s hits. gs-sim runs it where it can.
+static func _scan(corners: PackedVector3Array, f: Vector3, side: Vector3) -> Array:
+	var native: Object = Native.make()
+	if native != null:
+		return native.call(&"sweep", corners, f, side, STEPS, SWEEP_DEPTH)  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
+	var t_min := INF
+	var t_max := -INF
+	var s_min := INF
+	var s_max := -INF
+	var y_max := -INF
+	for p: Vector3 in corners:
+		var pt := p.dot(f)
+		var ps := p.dot(side)
+		t_min = minf(t_min, pt)
+		t_max = maxf(t_max, pt)
+		s_min = minf(s_min, ps)
+		s_max = maxf(s_max, ps)
+		y_max = maxf(y_max, p.y)
+	var length := t_max - t_min
+	if length <= 0.0:
+		return []
+	var centre := (s_min + s_max) * 0.5
+	var dy := SWEEP_DEPTH * length / STEPS
+	return [t_min, t_max, centre, y_max, _sweep(_slice(corners, f, side, centre), y_max, dy)]
 
 
 ## The first run of heights under [param top] whose hit lies past [param past], closed below within [param depth] steps: `[first, last]` or `[]`.
@@ -127,6 +145,7 @@ static func _slice(corners: PackedVector3Array, f: Vector3, side: Vector3, s: fl
 
 ## Every triangle's three corners of [param node]'s meshes in [param space], flat (the same triangles as [method IronSight.triangles_of], without a record each).
 static func _corners(node: Node, space: Node3D) -> PackedVector3Array:
+	var native: Object = Native.make()
 	var out := PackedVector3Array()
 	var stack: Array[Node] = [node]
 	while not stack.is_empty():
@@ -152,6 +171,9 @@ static func _corners(node: Node, space: Node3D) -> PackedVector3Array:
 			if index.is_empty():
 				out.append_array(verts.slice(0, verts.size() - verts.size() % 3))
 			else:
+				if native != null:
+					out.append_array(native.call(&"flat", verts, index))  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
+					continue
 				var whole := index.size() - index.size() % 3
 				var at := out.size()
 				out.resize(at + whole)

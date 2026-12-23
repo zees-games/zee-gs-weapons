@@ -10,6 +10,7 @@ const SIDES := 16
 const POST_CLEAR := 0.03
 
 const IronSight := preload("res://addons/gs_weapon/view/gs_weapon_iron_sight.gd")
+const Native := preload("zee_sight_native.gd")
 
 const CHANNEL := "zee.sightcut"
 
@@ -124,6 +125,10 @@ static func _nearest_inside(mesh: Mesh, to_space: Transform3D, planes: Array, ey
 	var key := "in|%d|%s|%s|%s|%s|%s" % [mesh.get_instance_id(), to_space, eye, axis, planes.size(), from]
 	if _spans.has(key):
 		return _spans[key]
+	var native: Object = Native.make()
+	if native != null:
+		_spans[key] = native.call(&"nearest_inside", mesh.get_faces(), to_space, Native.plane_rows(planes), eye, axis, from)  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
+		return _spans[key]
 	var best := INF
 	for v: Vector3 in mesh.get_faces():
 		var p := to_space * v
@@ -152,7 +157,10 @@ static func _triangle_mesh(mesh: Mesh) -> TriangleMesh:
 ## [min, max] of the dot of [param dir] with the mesh's triangle vertices, or [] with none; cached because every equip asks the same.
 static func _span(mesh: Mesh, dir: Vector3) -> Array:
 	var key := "%d|%s" % [mesh.get_instance_id(), dir]
-	if not _spans.has(key):
+	var native: Object = null if _spans.has(key) else Native.make()
+	if native != null:
+		_spans[key] = native.call(&"span", mesh.get_faces(), dir)  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
+	elif not _spans.has(key):
 		var lo := INF
 		var hi := -INF
 		for v: Vector3 in mesh.get_faces():
@@ -288,6 +296,11 @@ static func _surface_flags(format: int) -> int:
 static func _cut_surface(arrays: Array, to_space: Transform3D, planes: Array) -> Array:
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 	var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
+	var native: Object = Native.make()
+	if native != null:
+		var taken: int = native.call(&"cut", verts, index, to_space, Native.plane_rows(planes))  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
+		if taken >= 0:
+			return [] if taken == 0 else [_build_native(arrays, native), taken, native.call(&"removed_points")]  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
 	var count := index.size() if not index.is_empty() else verts.size()
 	var world := PackedVector3Array()
 	world.resize(verts.size())
@@ -358,6 +371,26 @@ static func _split(poly: Array[Vector3], p: Array[Vector3], n: Vector3, d: float
 			inside.append(c)
 	var none: Array[Vector3] = []
 	return [outside if outside.size() >= 3 else none, inside if inside.size() >= 3 else none]
+
+
+## [method _build] from the cut [param native] (a `GSSimSightMesh`) holds.
+static func _build_native(arrays: Array, native: Object) -> Array:
+	var out := []
+	out.resize(Mesh.ARRAY_MAX)
+	for slot: int in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2, Mesh.ARRAY_COLOR, Mesh.ARRAY_TANGENT]:
+		var src: Variant = arrays[slot]
+		if src == null:
+			continue
+		match slot:
+			Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL:
+				out[slot] = native.call(&"blend3", src, slot == Mesh.ARRAY_NORMAL)  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
+			Mesh.ARRAY_TEX_UV, Mesh.ARRAY_TEX_UV2:
+				out[slot] = native.call(&"blend2", src)  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
+			Mesh.ARRAY_COLOR:
+				out[slot] = native.call(&"blend_colors", src)  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
+			Mesh.ARRAY_TANGENT:
+				out[slot] = native.call(&"blend_tangents", src)  # perf-lint: allow dynamic_call GSSimSightMesh is made through ClassDB (optional library), once per model
+	return out
 
 
 ## Non-indexed arrays: entry i is corners[3i..3i+2] (the source triangle) weighted by bary[i].

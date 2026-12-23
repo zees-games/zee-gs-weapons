@@ -522,6 +522,7 @@ func _aim_marked_sights() -> void:
 	_check("and a model without marks has none", (sight_script.from_marks(body, body, Vector3.BACK) as Dictionary).is_empty())
 	marked_gun.queue_free()
 	_aim_own_sights()
+	preload("res://examples/selftest/sight_native.gd").new(self).run()
 	preload("res://examples/selftest/view_warm.gd").new(self).run()
 	preload("res://examples/selftest/groups.gd").new(self).run()
 

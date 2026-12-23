@@ -63,5 +63,7 @@ extends RefCounted
 ## 20: groups.json and `zee_weapon_groups.gd` (`groups_for(ids)`): a web client fetches the models of the weapons its game
 ## hands out instead of all of them. A model whose group was not fetched fails quietly in [ZeeModelCache]; while
 ## [method ZeeModelCache.late_pending] the views equip it again once it has come, and the view warm-up waits.
-const LEVEL := 20
+## 21: `view/zee_sight_native.gd` (`native_sights`, default on; `make()`): the triangle loops of zee_own_sight.gd and
+## zee_sight_cut.gd run in gs-sim's `GSSimSightMesh` where the build has it, else in script. Same bits.
+const LEVEL := 21
 const OLDEST := 1
