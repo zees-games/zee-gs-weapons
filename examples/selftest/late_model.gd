@@ -3,8 +3,11 @@ extends RefCounted
 ## A weapon equipped while its download group is still on its way: undrawn at first, drawn once the group is mounted, and
 ## left alone when the player has changed weapon by then.
 
-const CHECKS := 6
+const CHECKS := 7
 const PATH := "res://assets/low-poly-guns/still_coming.glb"
+## A `.import` written for the run, naming an import that is not there and with no glb beside it: what a pack narrowed by
+## groups.json leaves on disk, and the engine takes it for a resource that exists.
+const UNFETCHED := "res://examples/unfetched_probe.glb"
 
 var suite: Node
 
@@ -42,4 +45,15 @@ func run() -> void:
 	ZeeModelCache._complained.erase(PATH)
 	for node: Node3D in [view, world, changed]:
 		node.queue_free()
+	_unfetched()
 	suite._end()
+
+
+func _unfetched() -> void:
+	var marker := FileAccess.open(UNFETCHED + ".import", FileAccess.WRITE)
+	marker.store_string('[remap]\n\nimporter="scene"\ntype="PackedScene"\npath="res://.godot/imported/unfetched_probe.scn"\n')
+	marker.close()
+	var res := ZeeModelCache.scene(UNFETCHED)
+	DirAccess.remove_absolute(UNFETCHED + ".import")
+	suite._check("a model whose .import came without it is named as not fetched, not read from the glb the pack never carries",
+		not res.ok and res.error.message.contains("download group"))
