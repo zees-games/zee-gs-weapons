@@ -634,7 +634,8 @@ func advance(delta: float) -> void:
 	_advance_release(delta)
 	_pose.advance(delta, _look_delta(), _speed, _on_floor, _crouched, _strafe_now)
 	_sprint = move_toward(_sprint, 1.0 if _sprinting and sprint_pose else 0.0, delta / SPRINT_SECONDS)
-	_pose.set_sprint(_ease(_sprint))
+	# The sights win over the sprint carry: both at once turns a raised gun across the view and swings its stock into the eye.
+	_pose.set_sprint(_ease(_sprint) * (1.0 - aim_fraction()))
 	_advance_aim(delta)
 	_animated.transform = _pose.offset()
 	_advance_wall(delta)
