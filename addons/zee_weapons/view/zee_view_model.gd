@@ -527,6 +527,12 @@ func reload_sequence() -> ReloadSequence:
 	return _seq
 
 
+## A reload part of a game's or pack's own, for an art whose `reload.part` (or `magazine_part`) names it
+## ([method ZeeReloadParts.register]): the view model's hand and a watcher's both draw it.
+static func register_reload_part(part: StringName, builder: Callable) -> void:
+	ReloadParts.register(part, builder)
+
+
 ## How many reload parts named [param part] are drawn now (every part when empty).
 func reload_parts_shown(part: StringName = &"") -> int:
 	return _props.shown(part) if _props != null else 0

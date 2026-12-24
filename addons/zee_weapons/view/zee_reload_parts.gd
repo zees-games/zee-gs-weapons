@@ -21,12 +21,37 @@ const BOX_MAGAZINE := &"box_magazine"
 ## The reload sequence's loose pieces (zee_reload_sequence.gd): cases thrown out, rounds carried in.
 const LOOSE := [&"casing", &"round", &"shell", &"grenade", &"grenade_case", &"rocket", &"speedloader", &"clip", &"belt"]
 
+## Parts a game or pack brings, name -> `builder(part: StringName) -> Node3D` ([method register]).
+static var _registered: Dictionary[StringName, Callable] = {}
+
+
+## Brings a part of one's own (or replaces a built-in one): [param builder] is called with [param part] and returns a new
+## node standing on its base like the ones here, at real size. A static method's Callable, never a lambda (exit 134).
+## An invalid Callable takes the name out again. Games call [method ZeeViewModel.register_reload_part].
+static func register(part: StringName, builder: Callable) -> void:
+	if builder.is_valid():
+		_registered[part] = builder
+	else:
+		_registered.erase(part)
+
+
+## The registered magazine [param art] reloads with (`reload.part`, else `magazine_part`), or "" for the built-in box.
+static func magazine_of(art: ZeeWeaponArt) -> StringName:
+	if art == null:
+		return &""
+	var part := StringName(str(art.reload.get("part", art.magazine_part)))
+	return part if _registered.has(part) else &""
+
 
 ## Every part built once, for [method ZeeViewModel.prewarm] to dress and free under a loading cover: the first
 ## reload of a session otherwise built and dressed them mid-play (a 150 ms frame on a GPU box).
 static func build_all() -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	for part: StringName in [CELL, AMMO_BOX, BOX_MAGAZINE] + LOOSE:
+	var parts: Array = [CELL, AMMO_BOX, BOX_MAGAZINE] + LOOSE
+	for part: StringName in _registered:
+		if not parts.has(part):
+			parts.append(part)
+	for part: StringName in parts:
 		var node := build(part)
 		if node != null:
 			out.append(node)
@@ -36,6 +61,11 @@ static func build_all() -> Array[Node3D]:
 ## The part named [param part] (tagged with it as the `part` meta), or null for a name this file does not know.
 static func build(part: StringName) -> Node3D:
 	var node: Node3D = null
+	if _registered.has(part):
+		node = _registered[part].call(part) as Node3D
+		if node != null:
+			node.set_meta(&"part", part)
+		return node
 	match part:
 		CELL:
 			node = cell()

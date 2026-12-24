@@ -547,7 +547,7 @@ func advance(delta: float) -> void:
 func _advance_watched_magazine() -> void:
 	var fraction := reload_fraction()
 	var show_it := _reload_blend > 0.5 and fraction >= 0.26 and fraction <= 0.74 and _weapon != null and _support_local.is_finite()
-	_watched_mag.update(self, show_it, _support_world() if show_it else Vector3.ZERO, _holder.global_transform if show_it else Transform3D())
+	_watched_mag.update(self, show_it, _support_world() if show_it else Vector3.ZERO, _holder.global_transform if show_it else Transform3D(), _art)
 
 
 ## Metres the gun must be pulled back for a wall [param hit] away from a ray that starts [param arm] behind the hand (INF for none).

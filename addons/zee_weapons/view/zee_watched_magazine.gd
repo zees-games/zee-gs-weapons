@@ -6,22 +6,28 @@ extends RefCounted
 const ReloadParts := preload("zee_reload_parts.gd")
 
 var _mag: Node3D = null
+## The registered part [member _mag] is, "" for the built-in box.
+var _part: StringName = &""
 
 
-## Shows the magazine at [param hand] on the [param holder]'s axes when [param show_it]; builds it under [param parent] on first use.
-func update(parent: Node3D, show_it: bool, hand: Vector3, holder: Transform3D) -> void:
+## Shows [param art]'s magazine at [param hand] on the [param holder]'s axes when [param show_it]; builds it under [param parent] on first use.
+func update(parent: Node3D, show_it: bool, hand: Vector3, holder: Transform3D, art: ZeeWeaponArt = null) -> void:
 	if not show_it:
 		hide()
 		return
+	var part := ReloadParts.magazine_of(art)
+	if _mag != null and part != _part:
+		_mag.queue_free()
+		_mag = null
 	if _mag == null:
-		_mag = ReloadParts.box_magazine()
+		_part = part
+		_mag = ReloadParts.box_magazine() if part == &"" else ReloadParts.build(part)
 		if _mag == null:
 			return
-		_mag.scale = Vector3.ONE * 0.8
 		parent.add_child(_mag)
 	_mag.visible = true
 	_mag.global_transform = Transform3D(holder.basis.orthonormalized(), hand - holder.basis.y.normalized() * 0.03)
-	_mag.scale = Vector3.ONE * 0.8
+	_mag.scale = Vector3.ONE * (0.8 if _part == &"" else 1.0)
 
 
 func hide() -> void:

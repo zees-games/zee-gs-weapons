@@ -67,5 +67,7 @@ extends RefCounted
 ## zee_sight_cut.gd run in gs-sim's `GSSimSightMesh` where the build has it, else in script. Same bits.
 ## 22: `view/zee_shot_fx_native.gd` (`native_effects`, default on): gs-sim's `GSSimShotEffects` and `GSSimShells` age and
 ## draw the shot effects, marks and spent cases where the build has them; a subclass that draws for itself keeps the script.
-const LEVEL := 22
+## 23: [method ZeeViewModel.register_reload_part]: a pack's own magazine (or other reload part), named by an art's
+## `reload.part`, in the holder's hand and a watcher's.
+const LEVEL := 23
 const OLDEST := 1

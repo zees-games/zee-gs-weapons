@@ -116,6 +116,10 @@ func _sheet_step(parts: PackedStringArray, arg: float, recoil: Vector2) -> Node3
 			if OS.get_cmdline_user_args().has("--aimed"):
 				_view.aim(true)
 				_sheet_steps(40)
+			# As the rig does: without the begin no hand or reload part is drawn.
+			var loading := _rig.current_def()
+			if loading != null and loading.magazine > 0:
+				_view.on_reload_begin(floori(loading.magazine / 2.0), loading.magazine)
 			_view.on_reload(arg)
 			_sheet_steps(30 if OS.get_cmdline_user_args().has("--aimed") else 2)
 		"walk", "sprint", "turn", "strafe", "aimstrafe", "aimturn", "aimwalk":

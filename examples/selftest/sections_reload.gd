@@ -71,9 +71,41 @@ func _reload_sequences() -> void:
 
 	_reload_interrupted(view)
 	_reload_data(view, gl)
+	_registered_part(view)
 	view.queue_free()
 	_watched_reload()
 	_end()
+
+
+static func _own_magazine_part(_part: StringName) -> Node3D:
+	var node := Node3D.new()
+	node.name = "OwnMagazine"
+	return node
+
+
+## A pack's own magazine stands in for the built-in box, in the holder's hand and a watcher's.
+func _registered_part(view: ZeeViewModel) -> void:
+	ZeeViewModel.register_reload_part(&"own_magazine", _own_magazine_part)
+	var art := _art_with(ZeeWeaponArtTable.get_art(ZeeWeaponIds.PISTOL), {"part": "own_magazine"})
+	var _e := view.equip(art)
+	view.on_reload_begin(1, 12)
+	var own := 0
+	var box := 0
+	for i in range(1, 40):
+		view.on_reload(float(i) / 40.0)
+		view.advance(0.0)
+		own = maxi(own, view.reload_parts_shown(&"own_magazine"))
+		box = maxi(box, view.reload_parts_shown(&"box_magazine"))
+	view.on_reload(0.0)
+	_check("a registered magazine is the one in the hand (%d of its own, %d boxes)" % [own, box], own >= 1 and box == 0)
+	var holder := Node3D.new()
+	add_child(holder)
+	var watched := preload("res://addons/zee_weapons/view/zee_watched_magazine.gd").new()
+	watched.update(holder, true, Vector3.ZERO, Transform3D(), art)
+	_check("a watcher sees the registered magazine", holder.get_child_count() == 1 and holder.get_child(0).get_meta(&"part", &"") == &"own_magazine")
+	holder.free()
+	ZeeViewModel.register_reload_part(&"own_magazine", Callable())
+	_check("an unregistered name falls back to the built-in box", preload("res://addons/zee_weapons/view/zee_reload_parts.gd").magazine_of(art) == &"")
 
 
 ## A reload cut short puts every part away and eases the hand home.
