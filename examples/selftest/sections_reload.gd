@@ -189,6 +189,12 @@ func _reload_data(view: ZeeViewModel, gl: ZeeWeaponArt) -> void:
 	for prop: Dictionary in rpg.props:
 		carried.append(prop.part)
 	_check("the launcher's reload hand carries a rocket (%s)" % str(carried), rpg.style == &"launcher" and &"rocket" in carried and not &"shell" in carried)
+	var breech_y := (ReloadSequence.anchors_for(Vector3(0.05, -0.1, -0.3), Vector3(0.05, -0.08, -0.5), Vector3(0, 0, -0.8), null, {}, Transform3D.IDENTITY)[&"breech"] as Vector3).y
+	var drop := breech_y - rpg.left_hand(0.45).y
+	var shown := false
+	for prop: Dictionary in rpg.props_at(0.45):
+		shown = shown or (prop.part == &"rocket" and bool(prop.shown))
+	_check("the rocket is carried up beside the tube before half the reload (%.2f m under the breech at 0.45)" % drop, shown and drop < 0.15)
 	var rocket := ReloadParts.build(&"rocket")
 	var long_axis := Vector3.ZERO
 	var middle := Vector3.ZERO

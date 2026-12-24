@@ -204,9 +204,14 @@ func _revolver(eject: int, missing: int) -> void:
 func _launcher(eject: int, count: int) -> void:
 	_add(&"open", 0.10, &"break", &"breech")
 	_add(&"eject", 0.08 + 0.02 * eject, &"break", &"breech", Vector3(0.0, 0.03, 0.03))
+	# A rocket is long and carried alone: from the pouch at the grenade's pace it stayed under the screen until
+	# late in the reload (zz_rpg). The hand takes it quickly, then holds it up beside the tube before loading it.
+	var rocket := str(_spec.get("round", "grenade")) == "rocket"
 	for i in count:
-		_add(StringName("fetch_%d" % i), 0.34 / count, &"break", &"pouch" if i == 0 else &"near")
-		_add(StringName("load_%d" % i), 0.26 / count, &"break", &"breech", Vector3(0.0, 0.01, 0.02))
+		_add(StringName("fetch_%d" % i), (0.14 if rocket else 0.34) / count, &"break", &"pouch" if i == 0 else &"near")
+		if rocket:
+			_add(StringName("raise_%d" % i), 0.12 / count, &"break", &"breech", Vector3(-0.10, -0.08, 0.0))
+		_add(StringName("load_%d" % i), (0.34 if rocket else 0.26) / count, &"break", &"breech", Vector3(0.0, 0.01, 0.02))
 	_add(&"close", 0.10, &"cant", &"breech", Vector3(0.0, 0.05, 0.0))
 	_add(&"return", 0.08, &"settle", &"fore")
 	_add(&"rest", 0.04, &"rest", &"fore")
