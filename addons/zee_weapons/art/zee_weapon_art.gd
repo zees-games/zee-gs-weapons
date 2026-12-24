@@ -118,8 +118,16 @@ extends Resource
 ## Found, it wins over [member iron_sight]; not found, [member iron_sight] decides between the built sight and [member aim_offset].
 @export var sight_own: bool = false
 
+## Whether [member aim_offset] already names the point on the model's own sight that goes through the eye. The aim then runs
+## straight through it instead of a line read off the mesh; marks and a fitted optic still win.
+@export var sight_written: bool = false
+
 ## Whether the sight is a red dot: a glowing dot on the aim axis in a lens window cut through the housing (ADS rules `red_dot_*`).
 @export var sight_red_dot: bool = false
+
+## The widest red-dot window this model's housing can hold, in degrees from the aim axis: wider and the cut would take the
+## housing away and leave its pieces in the air. 0 leaves the ADS rule `red_dot_window` as it is.
+@export_range(0.0, 20.0, 0.1) var sight_window: float = 0.0
 
 ## Metres from the eye to the rear sight at full aim, before the view model pushes it out
 ## far enough that the gun's back end stays in front of the near plane.

@@ -37,8 +37,10 @@ static func apply(art: ZeeWeaponArt, row: Dictionary) -> void:
 	# The model's own sight is aimed down, nothing built over it; the built ring and post only when the row asks
 	# (`iron: true`) or the model has neither a sight nor a written `aim`.
 	art.sight_own = true
+	art.sight_written = view.has("sight_at") and view.has("aim")
 	art.iron_sight = bool(view.get("iron", not view.has("aim")))
 	art.sight_red_dot = str(view.get("sight", "")) == "red_dot"
+	art.sight_window = float(view.get("window", 0.0))
 	art.aim_eye_relief = SIGHT_RELIEF
 	art.world_offset = Vector3.ZERO
 	art.world_rotation = Vector3.ZERO

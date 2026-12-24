@@ -20,7 +20,7 @@ extends "res://examples/selftest/sections_anim.gd"
 ## Every check this suite makes. A script error aborts the section it is in, and a section
 ## that aborts after its last `_check` still counts as finished; only a total can see the
 ## checks that never ran. It was counted and compared with nothing until 2026-09-24.
-const CHECKS := 995
+const CHECKS := 997
 const IronSight := preload("res://addons/gs_weapon/view/gs_weapon_iron_sight.gd")
 const SightFit := preload("res://addons/zee_weapons/view/zee_sight_fit.gd")
 
@@ -605,6 +605,20 @@ func _aim_own_sights() -> void:
 	var built := view.find_child("Sight", true, false)
 	var dot := view.find_child("SightDot", true, false) as MeshInstance3D
 	_check("with no sight built over it, and its post's dot shown", built == null and dot != null and dot.visible)
+	# A pack that names the point on its sight gets the aim through that point, not the line read off the mesh.
+	var named := art.duplicate() as ZeeWeaponArt
+	named.id = &"written_sight_test"
+	named.sight_written = true
+	named.aim_offset = Vector3(-0.01, -0.03, -0.42)
+	view.equip(named)
+	view.aim(true)
+	for _i in 40:
+		view._process(0.02)
+	var through: Vector3 = view._sight_line.get("rear", Vector3.INF)
+	points = view.sight_points()
+	var shown: Vector3 = points.get("front", Vector3.INF)
+	_check("a sight point the art names is the one on the eye line (%s, front at %s)" % [through, shown],
+		through.is_equal_approx(Vector3(0.01, 0.03, 0.1)) and Vector2(shown.x, shown.y).length() < 0.002 and shown.z < 0.0)
 	view.queue_free()
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(path))
 	_aim_cut()
@@ -681,6 +695,12 @@ func _red_dot() -> void:
 	_check("its colour is a colour or refused", rules.set_value(&"gl", "red_dot_color", "#00ff00") and not rules.set_value(&"gl", "red_dot_color", "nope")
 		and (rules.red_dot_for(&"gl").color as Color).is_equal_approx(Color(0, 1, 0)) and rules.set_value(&"gl", "red_dot", true) and rules.red_dot_for(&"gl").on)
 	var fit := ZeeViewModel.SightFit
+	var small := ZeeWeaponArt.new()
+	small.id = &"gl"
+	var ruled: float = fit._red(small, rules).window
+	small.sight_window = 1.6
+	_check("a small housing narrows the window, never widens it", is_equal_approx(ruled, 4.0) and is_equal_approx(fit._red(small, rules).window, 1.6)
+		and rules.set_value(&"gl", "red_dot_window", 1.0) and is_equal_approx(fit._red(small, rules).window, 1.0))
 	var cone: Dictionary = fit.Cut.cone(Transform3D.IDENTITY, 4.0)
 	var sight: Node3D = fit._red_dot(cone, 0.2, rules.red_dot_for(&"gl"))
 	add_child(sight)

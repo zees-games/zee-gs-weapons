@@ -23,6 +23,8 @@ const RETICLE_NAME := "Reticle"
 const LENS_COLOR := Color(0.55, 0.85, 1.0, 0.035)
 const RIM_COLOR := Color(0.06, 0.06, 0.07)
 const RIM_SHARE := 0.07
+## Metres of model between the rear and front points of a written sight line: it only gives the line its direction.
+const WRITTEN_SPAN := 0.2
 
 static var _parts: Dictionary = {}
 ## [method IronSight.measure]'s answers by what it reads (see [method measure]); never trimmed, like the cut cache.
@@ -54,7 +56,10 @@ static func fit(art: ZeeWeaponArt, weapon: Node3D, holder: Node3D, dressed_line:
 	elif art.sight_own:
 		# The rear point stays where the written hold had it, so the eye keeps its distance from the gun.
 		var written := basis.inverse() * (Vector3(0.0, 0.0, -art.aim_eye_relief) - art.aim_offset)
-		line = OwnSight.measure(weapon, holder, art.model_forward, written.dot(art.model_forward.normalized()), art.model_path)
+		if art.sight_written:
+			line = _written_line(art, weapon, holder, written)
+		else:
+			line = OwnSight.measure(weapon, holder, art.model_forward, written.dot(art.model_forward.normalized()), art.model_path)
 	var built := false
 	if line.is_empty():
 		if not art.iron_sight:
@@ -76,6 +81,12 @@ static func fit(art: ZeeWeaponArt, weapon: Node3D, holder: Node3D, dressed_line:
 	elif line.get("post", false) and dot_degrees > 0.0:
 		sight = _dot(line, art.model_forward, (relief + span) * tan(deg_to_rad(dot_degrees)) / art.view_scale)
 	return {"line": line, "aim": Transform3D(basis, Vector3(0.0, 0.0, -relief) - basis * (line.rear as Vector3)), "sight": sight}
+
+
+## The sight line straight through [param rear], the point the art names on its own sight.
+static func _written_line(art: ZeeWeaponArt, weapon: Node3D, holder: Node3D, rear: Vector3) -> Dictionary:
+	var back: Vector3 = measure(weapon, holder, art.model_forward).get("back", rear)
+	return {"rear": rear, "front": rear + art.model_forward.normalized() * WRITTEN_SPAN, "back": back}
 
 
 ## [method IronSight.measure], cached by everything it reads: each mesh under [param weapon], its transform into
@@ -187,7 +198,10 @@ static func cone_for(art: ZeeWeaponArt, rules: ZeeAdsRules, roots: Array, holder
 
 
 static func _red(art: ZeeWeaponArt, rules: ZeeAdsRules) -> Dictionary:
-	return (rules if rules != null else ZeeAdsRules.new()).red_dot_for(art.id)
+	var red := (rules if rules != null else ZeeAdsRules.new()).red_dot_for(art.id)
+	if art.sight_window > 0.0:
+		red.window = minf(float(red.window), art.sight_window)
+	return red
 
 
 ## The dot, its lens and rim at [param depth] along [param cone]'s axis; [method track] keeps the dot on the axis from wherever the eye is.
