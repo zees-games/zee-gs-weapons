@@ -3,6 +3,7 @@ extends "res://examples/selftest/sections_view.gd"
 ## Selftest sections: each weapon's reload phases (view/zee_reload_sequence.gd), measured on a built view model.
 
 const ReloadSequence := preload("res://addons/zee_weapons/view/zee_reload_sequence.gd")
+const ReloadParts := preload("res://addons/zee_weapons/view/zee_reload_parts.gd")
 
 var _fore_seen: Array = []
 var _grip_seen: Array = []
@@ -170,6 +171,24 @@ func _reload_data(view: ZeeViewModel, gl: ZeeWeaponArt) -> void:
 			for seg: Array in prop.segments:
 				all_held = all_held and seg[2] == "hand"
 	_check("the revolver's speedloader stays in the hand to the end of its use (%d loaders)" % loaders, loaders == 1 and all_held)
+	# A grip-to-fore span the size the game's revolver gives (a 0.30 m gun); prop_scale follows it.
+	rev_seq.compose(rev_art, ReloadSequence.anchors_for(Vector3(0.05, -0.1, -0.3), Vector3(0.05, -0.1, -0.396), Vector3(0, 0, -0.5), null, {}, Transform3D.IDENTITY), 6, 0)
+	var across := 0.0
+	var loader := ReloadParts.build(&"speedloader")
+	for mi: MeshInstance3D in loader.find_children("*", "MeshInstance3D", true, false):
+		var box := mi.transform * mi.get_aabb()
+		across = maxf(across, maxf(box.end.x, -box.position.x) * 2.0)
+	loader.free()
+	across *= rev_seq.prop_scale
+	_check("the drawn speedloader is no wider than the revolver's cylinder (%.3f m)" % across, across > 0.02 and across <= 0.033)
+
+	var rpg := ReloadSequence.new()
+	var rpg_art := ZeeWeaponArtTable.get_art(ZeeWeaponIds.LAUNCHER)
+	rpg.compose(rpg_art, ReloadSequence.anchors_for(Vector3(0.05, -0.1, -0.3), Vector3(0.05, -0.08, -0.5), Vector3(0, 0, -0.8), null, {}, Transform3D.IDENTITY), 1, 0)
+	var carried: Array = []
+	for prop: Dictionary in rpg.props:
+		carried.append(prop.part)
+	_check("the launcher's reload hand carries a rocket (%s)" % str(carried), rpg.style == &"launcher" and &"rocket" in carried and not &"shell" in carried)
 
 
 ## Somebody else's reload: the replicated flag dips the gun and walks the support hand to the well, the belt and back.

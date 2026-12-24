@@ -389,6 +389,8 @@ static func launcher() -> ZeeWeaponArt:
 	art = _fed(_loose(art, ROUND_ROCKET, Vector3(0.0, 0.09, 0.0)), Vector3(0.10, 0.16, 0.06), 1, 1.2)
 	art.magazine_rotation = Vector3(90.0, 0.0, 0.0)
 	art.reload_keys = ZeeWeaponPose.RELOAD_KEYS_MUZZLE
+	# Without a style, muzzle keys compose the tube reload: the hand carried a red shotgun shell to a rocket launcher.
+	art.reload = {"style": "launcher", "round": "rocket", "eject": "none"}
 	return art
 
 

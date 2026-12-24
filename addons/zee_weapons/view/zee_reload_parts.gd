@@ -159,14 +159,15 @@ static func _rocket() -> Node3D:
 	return root
 
 
-## A speedloader: a dark ring with six rounds standing in it.
+## A speedloader: a dark ring with six rounds standing in it, no wider than the cylinder it feeds. At 44 mm (before the
+## sequence's own scale) it was drawn 1.7 times the revolver's cylinder.
 static func _speedloader() -> Node3D:
 	var root := Node3D.new()
 	root.name = "Speedloader"
-	_cylinder(root, 0.022, 0.014, Vector3(0.0, 0.007, 0.0), _material(Color(0.12, 0.13, 0.16), 0.3, 0.6))
+	_cylinder(root, 0.0145, 0.01, Vector3(0.0, 0.005, 0.0), _material(Color(0.12, 0.13, 0.16), 0.3, 0.6))
 	for i in 6:
 		var a := TAU * float(i) / 6.0
-		_cylinder(root, 0.0055, 0.03, Vector3(cos(a) * 0.014, 0.028, sin(a) * 0.014), _brass())
+		_cylinder(root, 0.004, 0.022, Vector3(cos(a) * 0.0095, 0.02, sin(a) * 0.0095), _brass())
 	return root
 
 
