@@ -251,7 +251,9 @@ func _aim_along_wall_barrel(context: GSWeaponContext) -> void:
 	var art := _art_for(def)
 	if art == null:
 		return
-	var turn := wall_barrel(context.origin, context.direction, art, context.speed, ads_progress(), float(context.extra.get(&"strafe", _drive_strafe)))
+	# A sprinting gun is drawn without the wall push, so the shot is not turned by it either.
+	var guard := 1.0 if context.sprinting else ads_progress()
+	var turn := wall_barrel(context.origin, context.direction, art, context.speed, guard, float(context.extra.get(&"strafe", _drive_strafe)))
 	if turn != Basis.IDENTITY:
 		var aim := Basis.looking_at(context.direction, Vector3.UP if absf(context.direction.dot(Vector3.UP)) < 0.999 else Vector3.FORWARD)
 		context.direction = (aim * (turn * Vector3.FORWARD)).normalized()

@@ -37,7 +37,9 @@ func _advance_wall(delta: float) -> void:
 	_wall.step(target, delta, w["stiffness"], w["damping"], w["lean_rate"])
 	if _wall.amount > 0.0:
 		var rest := _animated.global_position
-		_animated.transform = _wall.offset(feel_rules.wall_retract, feel_rules.wall_tilt, w["push"], w["nudge"], aim_fraction(), w["impulse"]) * _animated.transform
+		# The sprint carry already holds the gun off the wall; the push on top of it swings the gun into the eye.
+		var guard := maxf(aim_fraction(), smoothstep(0.0, 1.0, _sprint))
+		_animated.transform = _wall.offset(feel_rules.wall_retract, feel_rules.wall_tilt, w["push"], w["nudge"], guard, w["impulse"]) * _animated.transform
 		_keep_off_near_plane(rest)
 
 ## Slides the view model away from the eye until no part of the hands is nearer than the near plane plus a margin, and no shown part of the weapon is cut
