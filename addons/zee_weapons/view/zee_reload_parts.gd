@@ -138,10 +138,15 @@ static func _grenade(live: bool) -> Node3D:
 	return root
 
 
-## A rocket, 45 cm along its own +Y: an olive body, a dark cone nose and crossed fins.
+## A rocket, 45 cm: an olive body, a dark cone nose and crossed fins. It lies nose forward (-Z, the way the tube
+## points) with the hand at its middle: upright from its tail it stood out of the hand like a pole.
 static func _rocket() -> Node3D:
+	var holder := Node3D.new()
+	holder.name = "Rocket"
 	var root := Node3D.new()
-	root.name = "Rocket"
+	root.name = "Body"
+	root.transform = Transform3D(Basis(Vector3.RIGHT, -PI * 0.5), Vector3(0.0, 0.0, 0.225))
+	holder.add_child(root)
 	var olive := _material(Color(0.36, 0.42, 0.24), 0.1, 0.7)
 	var dark := _material(Color(0.12, 0.13, 0.16), 0.2, 0.6)
 	_cylinder(root, 0.03, 0.34, Vector3(0.0, 0.17, 0.0), olive)
@@ -156,7 +161,7 @@ static func _rocket() -> Node3D:
 	root.add_child(node)
 	for i in 2:
 		_box(root, Vector3(0.004, 0.06, 0.09), Vector3(0.0, 0.03, 0.0), dark, Basis(Vector3.UP, PI * 0.5 * i))
-	return root
+	return holder
 
 
 ## A speedloader: a dark ring with six rounds standing in it, no wider than the cylinder it feeds. At 44 mm (before the

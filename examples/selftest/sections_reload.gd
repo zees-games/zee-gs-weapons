@@ -189,6 +189,21 @@ func _reload_data(view: ZeeViewModel, gl: ZeeWeaponArt) -> void:
 	for prop: Dictionary in rpg.props:
 		carried.append(prop.part)
 	_check("the launcher's reload hand carries a rocket (%s)" % str(carried), rpg.style == &"launcher" and &"rocket" in carried and not &"shell" in carried)
+	var rocket := ReloadParts.build(&"rocket")
+	var long_axis := Vector3.ZERO
+	var middle := Vector3.ZERO
+	for mesh: MeshInstance3D in rocket.find_children("*", "MeshInstance3D", true, false):
+		var xf := Transform3D.IDENTITY
+		var walk: Node = mesh
+		while walk != rocket:
+			xf = (walk as Node3D).transform * xf
+			walk = walk.get_parent()
+		var box := xf * mesh.mesh.get_aabb()
+		long_axis = long_axis.max(box.size)
+		if box.size.z > 0.3:
+			middle = box.get_center()
+	rocket.free()
+	_check("the carried rocket lies along the tube, held at its middle (%s, %s)" % [long_axis, middle], long_axis.z > 0.3 and long_axis.y < 0.15 and absf(middle.z) < 0.08)
 
 
 ## Somebody else's reload: the replicated flag dips the gun and walks the support hand to the well, the belt and back.
