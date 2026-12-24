@@ -9,6 +9,9 @@ var _rect: TextureRect
 var _viewport: SubViewport
 var _camera: Camera3D
 var _layer_mask: int = 0
+## The drawn-frame count the pass went live (or changed size) on, and that size; see [method _go_live].
+var _fresh_from: int = -1
+var _fresh_size := Vector2i.ZERO
 
 ## Builds the nodes under [param host], showing render layer [param layer] (1 to 20).
 func setup(host: Node, layer: int) -> void:
@@ -21,7 +24,7 @@ func setup(host: Node, layer: int) -> void:
 	_viewport = SubViewport.new()
 	_viewport.transparent_bg = true
 	_viewport.disable_3d = false
-	_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 	_camera = Camera3D.new()
 	_camera.cull_mask = _layer_mask
 	_viewport.add_child(_camera)
@@ -45,12 +48,13 @@ func update(active: bool, source: Camera3D) -> void:
 		return
 	if not active or source == null or not source.is_inside_tree():
 		_canvas.visible = false
+		_set_mode(SubViewport.UPDATE_DISABLED)
 		return
 	var vp := source.get_viewport()
 	var size := Vector2i(vp.get_visible_rect().size)
 	if size.x > 0 and size.y > 0 and _viewport.size != size:
 		_viewport.size = size
-	_viewport.msaa_3d = vp.msaa_3d
+	_follow_sharpness(vp)
 	_camera.projection = source.projection
 	_camera.fov = source.fov
 	_camera.size = source.size
@@ -64,3 +68,27 @@ func update(active: bool, source: Camera3D) -> void:
 	_camera.global_transform = source.global_transform
 	_camera.current = true
 	_canvas.visible = true
+	_go_live()
+
+## Draws the pass on the very frame it goes live or changes size. UPDATE_WHEN_VISIBLE only draws a viewport whose texture the last frame
+## used, so the first frame showed whatever was in that GPU memory. After it the viewport stops with whatever hides its picture.
+func _go_live() -> void:
+	if _viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED or _viewport.size != _fresh_size:
+		_fresh_from = Engine.get_frames_drawn()
+		_fresh_size = _viewport.size
+	_set_mode(SubViewport.UPDATE_ALWAYS if Engine.get_frames_drawn() == _fresh_from else SubViewport.UPDATE_WHEN_VISIBLE)
+
+## Samples the gun's textures as [param vp] does, or a gun that touches a wall turns sharper or softer. This pass is drawn at the full
+## picture size, so the bias a 3D scale under 1 adds on the screen does not belong here.
+# hot-script: engine getters copied to engine setters, nothing to compute natively
+func _follow_sharpness(vp: Viewport) -> void:
+	_viewport.msaa_3d = vp.msaa_3d
+	if not is_equal_approx(_viewport.texture_mipmap_bias, vp.texture_mipmap_bias):
+		_viewport.texture_mipmap_bias = vp.texture_mipmap_bias
+	if _viewport.anisotropic_filtering_level != vp.anisotropic_filtering_level:
+		_viewport.anisotropic_filtering_level = vp.anisotropic_filtering_level
+
+## Sets the update mode only when it changes (the setter calls the rendering server every time).
+func _set_mode(mode: SubViewport.UpdateMode) -> void:
+	if _viewport.render_target_update_mode != mode:
+		_viewport.render_target_update_mode = mode
