@@ -59,6 +59,29 @@ func _wall_slam_person(view: ZeeViewModel, surface: float) -> void:
 	await get_tree().physics_frame
 
 
+func _wall_slam_sprint(view: ZeeViewModel, wall: StaticBody3D, surface: float) -> void:
+	view.set_sprinting(true)
+	for i in range(90):
+		view.advance(1.0 / 60.0)
+	var carried := view.muzzle_transform()
+	var held := view.wall_amount()
+	wall.position = Vector3(0.0, 0.0, -100.0)
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for i in range(90):
+		view.advance(1.0 / 60.0)
+	var open := view.muzzle_transform()
+	_check("sprinting, the wall is still seen (%.3f m)" % held, held > 0.05)
+	_check("but does not push the sprint carry into the eye (%.3f m off)" % carried.origin.distance_to(open.origin),
+		carried.origin.distance_to(open.origin) < 0.01 and carried.basis.z.angle_to(open.basis.z) < 0.02)
+	view.set_sprinting(false)
+	wall.position = Vector3(0.0, 0.0, -(surface + 0.5))
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	for i in range(90):
+		view.advance(1.0 / 60.0)
+
+
 func _wall_slam() -> void:
 	_begin("the view model against a wall")
 
@@ -105,26 +128,7 @@ func _wall_slam() -> void:
 	var up := (view.muzzle_transform().basis * Vector3.FORWARD).y
 	_check("and the barrel is tipped up (%.2f)" % up, up > 0.05)
 
-	view.set_sprinting(true)
-	for i in range(90):
-		view.advance(1.0 / 60.0)
-	var carried := view.muzzle_transform()
-	var held := view.wall_amount()
-	wall.position = Vector3(0.0, 0.0, -100.0)
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	for i in range(90):
-		view.advance(1.0 / 60.0)
-	var open := view.muzzle_transform()
-	_check("sprinting, the wall is still seen (%.3f m)" % held, held > 0.05)
-	_check("but does not push the sprint carry into the eye (%.3f m off)" % carried.origin.distance_to(open.origin),
-		carried.origin.distance_to(open.origin) < 0.01 and carried.basis.z.angle_to(open.basis.z) < 0.02)
-	view.set_sprinting(false)
-	wall.position = Vector3(0.0, 0.0, -(surface + 0.5))
-	await get_tree().physics_frame
-	await get_tree().physics_frame
-	for i in range(90):
-		view.advance(1.0 / 60.0)
+	await _wall_slam_sprint(view, wall, surface)
 
 	view.feel_rules.wall_retract = 0.0
 	for i in range(60):
