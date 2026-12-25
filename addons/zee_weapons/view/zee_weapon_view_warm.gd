@@ -212,6 +212,10 @@ func begin(gate: Object, camera: Camera3D, live: ZeeViewModel, arts: Array[ZeeWe
 	_spare.finish_polymer_roughness = live.finish_polymer_roughness
 	_spare.finish_wood_roughness = live.finish_wood_roughness
 	_spare.finish_lift = live.finish_lift
+	_spare.finish_grain = live.finish_grain
+	_spare.finish_grain_scale = live.finish_grain_scale
+	_spare.finish_detail = live.finish_detail
+	_spare.finish_detail_scale = live.finish_detail_scale
 	_spare.visible = false
 	camera.add_child(_spare)
 	_threaded = threaded

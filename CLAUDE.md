@@ -88,7 +88,7 @@ Short forms; the reasoning is in the linked file.
 - Hip poses sit low and right (`ZeeWeaponArtTable.pose_offset`), off the crosshair, canted right-side-up and muzzle-in (`pose_rotation`, model space); aim is its own transform (the measured sight hold, else `aim_offset` + `aim_rotation`) through the `Aim` node; the arms are under `Animated`, not `Aim`, and reach every frame. [view-model](docs/view-model.md#where-the-weapon-is-held)
 - Arms are gloved hands built in code (`style = &"gloves"`) closing round the grip axis they are handed; hands are measured in the model's own space (30% / 62% along the barrel, under the bore); gloves sized 0.6-1.2 to the grip; thickness is `forearm_width`, never `arm_scale`. [view-model](docs/view-model.md#the-arms)
 - Every shoulder is in front of the near plane (a clip plane slices, it does not hide). [view-model](docs/view-model.md#the-arms)
-- The view model and arms cast no shadow and receive none (`disable_receive_shadows`); they are lit by the world plus their own camera-turning key light on `view_layer` (20) only. [view-model](docs/view-model.md#light-no-world-shadow-and-a-key-light-of-its-own)
+- The view model and arms cast no shadow and receive none (`disable_receive_shadows`); they are lit by the map's lamps and ambient plus their own camera-turning key and fill lights on `view_layer` (20); the world's sun is taken off that layer. [view-model](docs/view-model.md#light-no-world-shadow-and-a-key-light-of-its-own)
 
 **Shots**
 

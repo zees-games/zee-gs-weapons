@@ -13,6 +13,27 @@ var _strafe_now: float = 0.0
 
 var _overlay: ZeeViewOverlay = null
 
+## The wall-free pass goes off the moment this view model stops being drawn or run: its CanvasLayer ignores a hidden Node3D parent and
+## a stopped process, and its camera shares the world, so left on it keeps the player's gun on the screen. Not on a pause, which freezes
+## the screen with the gun on it.
+func _notification(what: int) -> void:
+	match what:
+		NOTIFICATION_DISABLED, NOTIFICATION_EXIT_TREE, NOTIFICATION_PARENTED, NOTIFICATION_UNPARENTED:
+			_drop_wall_pass()
+		NOTIFICATION_VISIBILITY_CHANGED:
+			if not is_visible_in_tree():
+				_drop_wall_pass()
+
+## Turns the wall-free pass off now; the next drawn frame turns it on again if it is wanted.
+func _drop_wall_pass() -> void:
+	if _overlay != null:
+		_overlay.update(false, null)
+
+## Whether this frame wants the wall-free pass. Hysteresis: it must not flicker at the edge of contact.
+# hot-script: two comparisons on the wall spring, engine visibility query
+func _overlay_wanted() -> bool:
+	return is_visible_in_tree() and _wall.amount > (0.002 if _overlay.is_active() else 0.02)
+
 ## Pulls the weapon back and up when its muzzle would be inside a wall. The probe is cast against the un-retracted pose, so the answer does not feed back into itself.
 func _advance_wall(delta: float) -> void:
 	var on := feel_rules.wall_retract > 0.0 and _weapon != null and is_inside_tree()

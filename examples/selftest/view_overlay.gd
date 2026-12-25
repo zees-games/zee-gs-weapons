@@ -3,7 +3,7 @@ extends RefCounted
 ## The suite's wall-pass section: [ZeeViewOverlay] draws its first live frame itself and samples textures as the screen does.
 ## Reports through `_begin`/`_check`/`_end`.
 
-const CHECKS := 9
+const CHECKS := 15
 
 var suite: Node
 
@@ -47,9 +47,49 @@ func run() -> void:
 	suite._check("it takes the screen's mip bias (%.2f)" % port._viewport.texture_mipmap_bias, is_equal_approx(port._viewport.texture_mipmap_bias, 0.75))
 	suite._check("and its anisotropic filtering", port._viewport.anisotropic_filtering_level == Viewport.ANISOTROPY_8X)
 	suite._check("and its anti-aliasing", port._viewport.msaa_3d == Viewport.MSAA_4X)
+	camera.current = false
+	port.update(true, camera)
+	suite._check("a camera that is not the screen's gets no pass", not port.is_active())
 	port._canvas.queue_free()
 	port.queue_free()
 	host.queue_free()
+	suite._end()
+	_undrawn()
+
+
+## A view model that stops being drawn or run takes its wall pass with it: the pass is a CanvasLayer with a camera of its own, so a
+## hidden or stopped model would otherwise leave its gun on the screen.
+func _undrawn() -> void:
+	suite._begin("a view model that is not drawn leaves no wall pass behind")
+	var camera := Camera3D.new()
+	suite.add_child(camera)
+	camera.current = true
+	var view := ZeeViewModel.new()
+	view.show_arms = false
+	camera.add_child(view)
+	view.equip(ZeeWeaponArtTable.get_art(ZeeWeaponIds.RIFLE))
+	var port: ZeeViewOverlay = view._overlay
+
+	port.update(true, camera)
+	view.visible = false
+	suite._check("hidden, the pass is off", not port.is_active())
+	view._wall.amount = 0.2
+	view.advance(0.016)
+	suite._check("and a frame run while hidden does not bring it back", not port.is_active())
+	view.visible = true
+	port.update(true, camera)
+	camera.visible = false
+	suite._check("hidden with its camera", not port.is_active())
+	camera.visible = true
+	port.update(true, camera)
+	view.process_mode = Node.PROCESS_MODE_DISABLED
+	suite._check("stopped, the pass is off", not port.is_active())
+	view.process_mode = Node.PROCESS_MODE_INHERIT
+	port.update(true, camera)
+	camera.remove_child(view)
+	suite._check("out of the tree, the pass is off", not port.is_active())
+	view.free()
+	camera.queue_free()
 	suite._end()
 
 

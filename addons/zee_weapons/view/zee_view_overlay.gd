@@ -4,6 +4,19 @@ extends Node
 ## Draws the view model's layer a second time, from a camera of its own in a transparent SubViewport, composited under the HUD.
 ## That pass has no world in it, so a wall the player stands against cannot hide the gun; only a SubViewport has a depth buffer of its own on every renderer, the web build included.
 
+## Seconds the pass stays off before its render target is given back (0 = never): a full-screen colour and depth buffer otherwise
+## held for every view model that ever touched a wall.
+static var release_idle_sec: float = 4.0
+
+## Draw the pass without the world's glow and screen-space effects: it holds the gun alone, and each of them costs a full-screen pass.
+static var strip_post_fx: bool = true
+
+## The pass's width and height as a share of the screen's (0.25 to 1).
+var size_scale: float = 1.0
+
+## Draw the pass at the screen's 3D resolution scale, so a player who lowered it does not pay full size for the gun alone.
+var size_to_picture: bool = true
+
 var _canvas: CanvasLayer
 var _rect: TextureRect
 var _viewport: SubViewport
@@ -12,6 +25,9 @@ var _layer_mask: int = 0
 ## The drawn-frame count the pass went live (or changed size) on, and that size; see [method _go_live].
 var _fresh_from: int = -1
 var _fresh_size := Vector2i.ZERO
+var _idle_since_ms: int = -1
+var _env_source: Environment = null
+var _env_stripped: Environment = null
 
 ## Builds the nodes under [param host], showing render layer [param layer] (1 to 20).
 func setup(host: Node, layer: int) -> void:
@@ -22,6 +38,8 @@ func setup(host: Node, layer: int) -> void:
 	_canvas.layer = -1
 	_canvas.visible = false
 	_viewport = SubViewport.new()
+	# No buffer to speak of until the pass is first wanted.
+	_viewport.size = Vector2i.ONE
 	_viewport.transparent_bg = true
 	_viewport.disable_3d = false
 	_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -42,16 +60,18 @@ func setup(host: Node, layer: int) -> void:
 func is_active() -> bool:
 	return _canvas != null and _canvas.visible
 
-## Turns the pass on or off and, while on, copies [param source]'s view into it.
+## Turns the pass on or off and, while on, copies [param source]'s view into it. Only the camera the screen is drawn from gets one.
 func update(active: bool, source: Camera3D) -> void:
 	if _canvas == null:
 		return
-	if not active or source == null or not source.is_inside_tree():
+	if not active or source == null or not source.is_inside_tree() or not source.current:
 		_canvas.visible = false
 		_set_mode(SubViewport.UPDATE_DISABLED)
+		_release_when_idle()
 		return
+	_idle_since_ms = -1
 	var vp := source.get_viewport()
-	var size := Vector2i(vp.get_visible_rect().size)
+	var size := _picture_size(vp)
 	if size.x > 0 and size.y > 0 and _viewport.size != size:
 		_viewport.size = size
 	_follow_sharpness(vp)
@@ -63,12 +83,51 @@ func update(active: bool, source: Camera3D) -> void:
 	_camera.keep_aspect = source.keep_aspect
 	_camera.h_offset = source.h_offset
 	_camera.v_offset = source.v_offset
-	_camera.environment = source.environment
+	_camera.environment = _environment_for(source.environment, vp)
 	_camera.attributes = source.attributes
 	_camera.global_transform = source.global_transform
 	_camera.current = true
 	_canvas.visible = true
 	_go_live()
+
+## Gives the render target back once the pass has been off for [member release_idle_sec].
+# hot-script: a clock read and one engine setter
+func _release_when_idle() -> void:
+	if release_idle_sec <= 0.0 or _viewport.size.x <= 2:
+		return
+	var now := Time.get_ticks_msec()
+	if _idle_since_ms < 0:
+		_idle_since_ms = now
+	elif now - _idle_since_ms >= int(release_idle_sec * 1000.0):
+		_viewport.size = Vector2i.ONE
+
+## The pass's size in pixels for the screen [param vp].
+# hot-script: engine getters and one multiply
+func _picture_size(vp: Viewport) -> Vector2i:
+	var factor := clampf(size_scale, 0.25, 1.0)
+	if size_to_picture:
+		factor *= clampf(vp.scaling_3d_scale, 0.25, 1.0)
+	var full := vp.get_visible_rect().size
+	return Vector2i(full) if factor >= 1.0 else Vector2i((full * factor).round())
+
+## The camera's environment for this pass: [param own] (the source camera's) as it is, unless the environment in force has post effects
+## to strip, then a copy without them, made again only when the source changes or the pass goes live.
+# hot-script: engine property reads, the copy is cached
+func _environment_for(own: Environment, vp: Viewport) -> Environment:
+	var used := own
+	if used == null:
+		var world := vp.find_world_3d()
+		used = world.environment if world != null else null
+	if not strip_post_fx or used == null or not (used.glow_enabled or used.ssao_enabled or used.ssil_enabled or used.ssr_enabled):
+		return own
+	if used != _env_source or not is_active():
+		_env_source = used
+		_env_stripped = used.duplicate() as Environment  # perf-lint: allow alloc cached per source environment, made again only when it changes
+		_env_stripped.glow_enabled = false
+		_env_stripped.ssao_enabled = false
+		_env_stripped.ssil_enabled = false
+		_env_stripped.ssr_enabled = false
+	return _env_stripped
 
 ## Draws the pass on the very frame it goes live or changes size. UPDATE_WHEN_VISIBLE only draws a viewport whose texture the last frame
 ## used, so the first frame showed whatever was in that GPU memory. After it the viewport stops with whatever hides its picture.
@@ -78,13 +137,16 @@ func _go_live() -> void:
 		_fresh_size = _viewport.size
 	_set_mode(SubViewport.UPDATE_ALWAYS if Engine.get_frames_drawn() == _fresh_from else SubViewport.UPDATE_WHEN_VISIBLE)
 
-## Samples the gun's textures as [param vp] does, or a gun that touches a wall turns sharper or softer. This pass is drawn at the full
-## picture size, so the bias a 3D scale under 1 adds on the screen does not belong here.
+## Samples the gun's textures as [param vp] does, or a gun that touches a wall turns sharper or softer. Drawn at the screen's 3D scale,
+## the pass takes the bias that scale adds on the screen too.
 # hot-script: engine getters copied to engine setters, nothing to compute natively
 func _follow_sharpness(vp: Viewport) -> void:
 	_viewport.msaa_3d = vp.msaa_3d
-	if not is_equal_approx(_viewport.texture_mipmap_bias, vp.texture_mipmap_bias):
-		_viewport.texture_mipmap_bias = vp.texture_mipmap_bias
+	var bias := vp.texture_mipmap_bias
+	if size_to_picture and vp.scaling_3d_scale < 1.0:
+		bias += log(clampf(vp.scaling_3d_scale, 0.25, 1.0)) / log(2.0)
+	if not is_equal_approx(_viewport.texture_mipmap_bias, bias):
+		_viewport.texture_mipmap_bias = bias
 	if _viewport.anisotropic_filtering_level != vp.anisotropic_filtering_level:
 		_viewport.anisotropic_filtering_level = vp.anisotropic_filtering_level
 

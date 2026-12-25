@@ -75,19 +75,6 @@ var scope_arms_hide_override: float = -1.0
 @export var wall_overlay: bool = true
 
 
-@export_group("Light")
-
-
-## The energy of the view model's own key light, which turns with the camera and lights only the view model. 0 builds none.
-## The world's sun is fixed, so turning round leaves the gun lit by ambient alone; a key light keeps its side lit the same way.
-@export_range(0.0, 4.0, 0.05) var view_light_energy: float = 0.3
-
-## Where that light comes from, as Euler degrees of the light's own rotation in the camera's
-## space: above, behind and to the left, so it rakes across the right side the hold shows.
-@export var view_light_rotation: Vector3 = Vector3(-38.0, -32.0, 0.0)
-
-@export_group("Finish")
-
 @export_group("Feel")
 
 ## Scales sway, bob and kick for everything this rig draws.
@@ -175,23 +162,6 @@ func _build_arms() -> void:
 			CHANNEL, "no first-person hands; drawing the weapon alone",
 			{"why": res.error.message}
 		)
-
-
-## The view model's own key light. See [member view_light_energy].
-func _build_light() -> void:
-	if view_light_energy <= 0.0 or view_layer <= 0:
-		return
-
-	_light = DirectionalLight3D.new()
-	_light.name = "ViewLight"
-	_light.light_energy = view_light_energy
-	_light.light_cull_mask = 1 << (view_layer - 1)
-	# A light for one object a metre from the eye casts nothing worth a shadow map, and it
-	# must not draw a second sun in the sky.
-	_light.shadow_enabled = false
-	_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
-	_light.rotation_degrees = view_light_rotation
-	add_child(_light)
 
 
 # --- Weapons ----------------------------------------------------------------
@@ -640,8 +610,7 @@ func advance(delta: float) -> void:
 	_animated.transform = _pose.offset()
 	_advance_wall(delta)
 	if _overlay != null:
-		# Hysteresis: the pass must not flicker at the edge of contact.
-		_overlay.update(_wall.amount > (0.002 if _overlay.is_active() else 0.02), get_parent() as Camera3D)
+		_overlay.update(_overlay_wanted(), get_parent() as Camera3D)
 	# The lens first: the hands are handed out in world space, and a frame that runs before any _process has drawn one must not
 	# hand out a grip at the unscaled size (the selftest's first frame after equip did).
 	_apply_hands_lens()
