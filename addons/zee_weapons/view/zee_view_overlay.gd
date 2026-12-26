@@ -28,12 +28,16 @@ var _fresh_size := Vector2i.ZERO
 var _idle_since_ms: int = -1
 var _env_source: Environment = null
 var _env_stripped: Environment = null
+var _source: Camera3D = null
+
+## False turns the pass off on every platform, so the web's fallback can be looked at and tested on a desktop.
+static var allowed: bool = true
 
 ## False on the web. There (Godot 4.7, WebGL2) the SubViewport pass draws the view layer with no directional light and
 ## no linear-to-sRGB step, so arms come out flat white and the gun black (measured in Fatal Contact's copy of this pass).
 ## The gun is then drawn once, in the world, and a wall can cut it.
 static func supported() -> bool:
-	return not OS.has_feature("web")
+	return allowed and not OS.has_feature("web")
 
 
 ## Builds the nodes under [param host], showing render layer [param layer] (1 to 20).
@@ -62,6 +66,7 @@ func setup(host: Node, layer: int) -> void:
 	_canvas.add_child(_rect)
 	_canvas.add_child(_viewport)
 	host.add_child(_canvas)
+	RenderingServer.frame_pre_draw.connect(_follow)
 
 ## True while the second pass is drawn.
 func is_active() -> bool:
@@ -92,10 +97,19 @@ func update(active: bool, source: Camera3D) -> void:
 	_camera.v_offset = source.v_offset
 	_camera.environment = _environment_for(source.environment, vp)
 	_camera.attributes = source.attributes
+	_source = source
 	_camera.global_transform = source.global_transform
 	_camera.current = true
 	_canvas.visible = true
 	_go_live()
+
+## Puts the pass's camera where the screen's is drawn from. Again just before the frame: a camera moved after [method update]
+## (a body pushed by physics) left the pass looking from the old spot, at nothing, and the wall cut the gun.
+# hot-script: engine getters and setters
+func _follow() -> void:
+	if _source != null and is_instance_valid(_source) and _source.is_inside_tree() and is_active():
+		_camera.global_transform = _source.get_global_transform_interpolated()
+		_camera.force_update_transform()
 
 ## Gives the render target back once the pass has been off for [member release_idle_sec].
 # hot-script: a clock read and one engine setter

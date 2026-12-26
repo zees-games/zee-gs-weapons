@@ -98,6 +98,8 @@ func _add_dummy() -> void:
 func _build_weapons() -> void:
 	# The view model hangs off the camera, which is what makes it a view model: it
 	# inherits the camera's pitch for free and needs no code to follow it.
+	# `--no-overlay` draws the wall fallback the web gets ([ZeeViewOverlay] is not used there).
+	ZeeViewOverlay.allowed = not OS.get_cmdline_user_args().has("--no-overlay")
 	_view = ZeeViewModel.new()
 	_view.name = "ViewModel"
 	_view.arm_skin = "res://assets/arms/Textures/texture-c.png"

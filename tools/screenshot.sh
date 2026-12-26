@@ -21,6 +21,8 @@
 #   tools/screenshot.sh --sheet --reloads 0,0.2,0.4,0.6,0.8,1 rifle   # reload frames only (a flag, because `heavy` drops EXTRA)
 #   EXTRA="--moves" tools/screenshot.sh --sheet rifle   # 14 frames: strafe, turn, walk, landing, sprint, hip and aimed
 #   EXTRA="--no-arms 1" tools/screenshot.sh rifle  # weapon only, no hands
+#   SHOT_DISPLAY=:90 tools/screenshot.sh --sheet rifle   # a sheet on a GPU box's Xorg (unit gpu-xorg), not llvmpipe
+#   tools/screenshot.sh --sheet --wallsheet --no-overlay rifle   # the web's wall fallback
 #   tools/screenshot.sh --aim --all                # every weapon aimed down its sight, tiled into screenshots/all_aim.png
 #   tools/screenshot.sh --aim --fit zee_scope,zee_suppressor rifle   # aimed through a fitted optic
 #   tools/screenshot.sh --aim --pack res://addons/fc_weapons/spawn_provider.gd aw_rifle aw_pistol
@@ -77,6 +79,7 @@ while [ $# -gt 0 ]; do
             else EXTRA="$EXTRA --reloads 9"; shift; fi ;;  # a bare count: gs-weapon's fractions(9)
         --wallsheet) EXTRA="$EXTRA --wallsheet"; shift ;;
         --wall-unseen) EXTRA="$EXTRA --wall-unseen"; shift ;;   # wall sheet with the wall not drawn (the overlay is not in a sheet)
+        --no-overlay) EXTRA="$EXTRA --no-overlay"; shift ;;   # the web's wall fallback, on a desktop
         --wall) EXTRA="$EXTRA --wall"; shift ;;   # pressed against the back wall (a flag, because `heavy` drops EXTRA)
         --wall-yaw) EXTRA="$EXTRA --wall --wall-yaw $2"; shift 2 ;;
         --aim) AIM=1; EXTRA="$EXTRA --aim"; shift ;;
@@ -154,13 +157,19 @@ sheet() {
     # The sheets are not assets: without this the next --import imports every frame.
     [ "$dir" = "screenshots" ] && touch screenshots/.gdignore
 
-    Xvfb ":$disp" -screen 0 "${SIZE}x24" >/dev/null 2>&1 &
-    local xpid=$!
-    sleep 2
-    DISPLAY=":$disp" LIBGL_ALWAYS_SOFTWARE=1 timeout 120 godot --path . \
+    local xpid="" soft=1
+    if [ -n "${SHOT_DISPLAY:-}" ]; then
+        disp="${SHOT_DISPLAY#:}"; soft=0
+    else
+        Xvfb ":$disp" -screen 0 "${SIZE}x24" >/dev/null 2>&1 &
+        xpid=$!
+        sleep 2
+    fi
+    DISPLAY=":$disp" LIBGL_ALWAYS_SOFTWARE=$soft timeout 120 godot --path . \
         --resolution "$SIZE" --rendering-driver opengl3 res://examples/zee_range.tscn \
         -- --weapon "$weapon" --sheet "$tmp/f" ${EXTRA:-} >"$tmp/log" 2>&1
-    kill "$xpid" 2>/dev/null
+    [ -z "$xpid" ] || kill "$xpid" 2>/dev/null
+    grep -m1 -E "OpenGL API|Vulkan .*Using Device" "$tmp/log" >&2
 
     # --moves (via EXTRA) is fourteen frames, five rows; the default sheet is eighteen, six.
     local last=17 rows=6

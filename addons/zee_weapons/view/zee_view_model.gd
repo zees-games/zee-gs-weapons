@@ -105,6 +105,8 @@ func _ready() -> void:
 		_overlay = ZeeViewOverlay.new()
 		add_child(_overlay)
 		_overlay.setup(self, view_layer)
+	else:
+		_zclip = wall_overlay and view_layer > 0
 
 
 # --- Building ---------------------------------------------------------------
@@ -302,6 +304,9 @@ func _reach_for(art: ZeeWeaponArt) -> void:
 	# In the view's metres: the holder's scale is the art's view_scale.
 	_grip_radius = radius * art.view_scale
 	_place_hands()
+	# Arms and the belt are built by their own classes, not through _set_on_top.
+	if _zclip:
+		ViewZClip.apply(self)
 
 
 ## Removes whatever is in hand.

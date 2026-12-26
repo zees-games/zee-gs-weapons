@@ -13,6 +13,11 @@ var _strafe_now: float = 0.0
 
 var _overlay: ZeeViewOverlay = null
 
+const ViewZClip := preload("zee_view_zclip.gd")
+
+## Set where the wall pass cannot be drawn ([method ZeeViewOverlay.supported]): the depth squash stands in for it.
+var _zclip: bool = false
+
 ## The wall-free pass goes off the moment this view model stops being drawn or run: its CanvasLayer ignores a hidden Node3D parent and
 ## a stopped process, and its camera shares the world, so left on it keeps the player's gun on the screen. Not on a pause, which freezes
 ## the screen with the gun on it.

@@ -3,7 +3,8 @@ extends RefCounted
 ## The suite's wall-pass section: [ZeeViewOverlay] draws its first live frame itself and samples textures as the screen does.
 ## Reports through `_begin`/`_check`/`_end`.
 
-const CHECKS := 15
+const CHECKS := 20
+const ViewZClip := preload("res://addons/zee_weapons/view/zee_view_zclip.gd")
 
 var suite: Node
 
@@ -47,6 +48,13 @@ func run() -> void:
 	suite._check("it takes the screen's mip bias (%.2f)" % port._viewport.texture_mipmap_bias, is_equal_approx(port._viewport.texture_mipmap_bias, 0.75))
 	suite._check("and its anisotropic filtering", port._viewport.anisotropic_filtering_level == Viewport.ANISOTROPY_8X)
 	suite._check("and its anti-aliasing", port._viewport.msaa_3d == Viewport.MSAA_4X)
+	camera.position = Vector3(0.0, 0.0, 3.0)
+	port._follow()
+	suite._check("a camera moved after the update is followed before the frame is drawn",
+		port._camera.global_position.is_equal_approx(camera.get_global_transform_interpolated().origin))
+	ZeeViewOverlay.allowed = false
+	suite._check("a game can turn the pass off", not ZeeViewOverlay.supported())
+	ZeeViewOverlay.allowed = true
 	camera.current = false
 	port.update(true, camera)
 	suite._check("a camera that is not the screen's gets no pass", not port.is_active())
@@ -55,6 +63,29 @@ func run() -> void:
 	host.queue_free()
 	suite._end()
 	_undrawn()
+	_zclip()
+
+
+## Without the pass (the web) the view materials squash their depth, so a wall cannot hide them.
+func _zclip() -> void:
+	suite._begin("the web's stand-in draws the gun in front of a wall")
+	var mesh := MeshInstance3D.new()
+	mesh.mesh = BoxMesh.new()
+	var material := StandardMaterial3D.new()
+	mesh.material_override = material
+	var dot := MeshInstance3D.new()
+	dot.mesh = BoxMesh.new()
+	var dot_material := StandardMaterial3D.new()
+	dot_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	dot.material_override = dot_material
+	mesh.add_child(dot)
+	ViewZClip.apply(mesh)
+	suite._check("an opaque part has its depth squashed, still depth tested",
+		material.use_z_clip_scale and is_equal_approx(material.z_clip_scale, ViewZClip.SCALE) and not material.no_depth_test)
+	suite._check("so has a part under it, glass and dots too", dot_material.use_z_clip_scale)
+	suite._check("no second pass", material.next_pass == null)
+	mesh.free()
+	suite._end()
 
 
 ## A view model that stops being drawn or run takes its wall pass with it: the pass is a CanvasLayer with a camera of its own, so a

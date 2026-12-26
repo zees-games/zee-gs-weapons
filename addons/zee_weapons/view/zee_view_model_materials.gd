@@ -117,6 +117,9 @@ func _set_on_top(root: Node) -> void:
 		if view_layer > 0:
 			mesh.layers = 1 << (view_layer - 1)
 
+	if _zclip:
+		ViewZClip.apply(root)
+
 ## The view copy of [param source], made once per source and finish and kept for good.
 ## Kept for good: when the last copy dies the engine drops its shader, and recompiling it stalled 60 ms per switch.
 func _view_material(source: Material) -> Material:
