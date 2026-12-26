@@ -2,7 +2,7 @@ class_name ZeeViewOverlay
 extends Node
 
 ## Draws the view model's layer a second time, from a camera of its own in a transparent SubViewport, composited under the HUD.
-## That pass has no world in it, so a wall the player stands against cannot hide the gun; only a SubViewport has a depth buffer of its own on every renderer, the web build included.
+## That pass has no world in it, so a wall the player stands against cannot hide the gun; only a SubViewport has a depth buffer of its own. Desktop only: see [method supported].
 
 ## Seconds the pass stays off before its render target is given back (0 = never): a full-screen colour and depth buffer otherwise
 ## held for every view model that ever touched a wall.
@@ -28,6 +28,13 @@ var _fresh_size := Vector2i.ZERO
 var _idle_since_ms: int = -1
 var _env_source: Environment = null
 var _env_stripped: Environment = null
+
+## False on the web. There (Godot 4.7, WebGL2) the SubViewport pass draws the view layer with no directional light and
+## no linear-to-sRGB step, so arms come out flat white and the gun black (measured in Fatal Contact's copy of this pass).
+## The gun is then drawn once, in the world, and a wall can cut it.
+static func supported() -> bool:
+	return not OS.has_feature("web")
+
 
 ## Builds the nodes under [param host], showing render layer [param layer] (1 to 20).
 func setup(host: Node, layer: int) -> void:

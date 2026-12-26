@@ -71,7 +71,7 @@ var scope_arms_hide_override: float = -1.0
 
 @export_group("Wall")
 
-## Draws the view model again in a pass with no world in it while it is pressed against one, so a wall cannot hide the gun. Costs a second render of the view layer only while active.
+## Draws the view model again in a pass with no world in it while it is pressed against one, so a wall cannot hide the gun. Costs a second render of the view layer only while active. Never on the web ([method ZeeViewOverlay.supported]).
 @export var wall_overlay: bool = true
 
 
@@ -101,7 +101,7 @@ func _ready() -> void:
 		return
 
 	_build_structure()
-	if wall_overlay and view_layer > 0:
+	if wall_overlay and view_layer > 0 and ZeeViewOverlay.supported():
 		_overlay = ZeeViewOverlay.new()
 		add_child(_overlay)
 		_overlay.setup(self, view_layer)
