@@ -69,5 +69,7 @@ extends RefCounted
 ## draw the shot effects, marks and spent cases where the build has them; a subclass that draws for itself keeps the script.
 ## 23: [method ZeeViewModel.register_reload_part]: a pack's own magazine (or other reload part), named by an art's
 ## `reload.part`, in the holder's hand and a watcher's.
-const LEVEL := 23
+## 24: [method ZeeWeaponFinish.reflectance], [method ZeeWeaponFinish.black_surfaces] and [method ZeeWeaponFinish.lift_black]; [ZeeModelCache]
+## lifts a model's black surfaces (near-black albedo on full metal) as it first hands it out.
+const LEVEL := 24
 const OLDEST := 1

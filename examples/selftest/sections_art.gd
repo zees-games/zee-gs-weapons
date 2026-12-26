@@ -297,3 +297,55 @@ func _muzzles() -> void:
 		dress.muzzle_reach(ghost, fitted) == 0.0 and dress._reach_cache.size() == cache_before)
 
 	_end()
+
+
+## No view model draws solid black: the MP5 did (metallic 1 over a near-black texture, nothing to reflect or diffuse).
+func _black_models() -> void:
+	_begin("no model draws black")
+
+	var black: PackedStringArray = []
+	for path in ZeeWeaponArtTable.model_paths(true):
+		var model := ZeeModelCache.instantiate(path)
+		if model == null:
+			black.append("%s: did not load" % path)
+			continue
+		for surface in ZeeWeaponFinish.black_surfaces(model):
+			black.append("%s: %s" % [path.get_file(), surface])
+		model.free()
+	_check("no model the pack hands out has a black surface (%s)" % ", ".join(black), black.is_empty())
+
+	var dark := Image.create(8, 8, false, Image.FORMAT_RGBA8)
+	dark.fill(Color8(18, 18, 18))
+	var metal := StandardMaterial3D.new()
+	metal.resource_name = "Scene_-_Root"
+	metal.albedo_texture = ImageTexture.create_from_image(dark)
+	metal.metallic = 1.0
+	var polymer := StandardMaterial3D.new()
+	polymer.albedo_color = Color8(18, 18, 18)
+	var gun := Node3D.new()
+	for material in [metal, polymer]:
+		var inst := MeshInstance3D.new()
+		inst.mesh = BoxMesh.new()
+		inst.mesh.surface_set_material(0, material)
+		gun.add_child(inst)
+		inst.owner = gun
+	_check("a near-black albedo on full metal is reported as black, a black polymer is not",
+		ZeeWeaponFinish.black_surfaces(gun) == PackedStringArray(["Scene_-_Root"]))
+
+	var packed := PackedScene.new()
+	packed.pack(gun)
+	gun.free()
+	var path := "res://assets/selftest/black_gun.glb"
+	ZeeModelCache._scenes[path] = packed
+	var handed := ZeeModelCache.instantiate(path)
+	_check("the cache lifts a black surface as it hands the model out",
+		handed != null and ZeeWeaponFinish.black_surfaces(handed).is_empty()
+		and metal.metallic < ZeeWeaponFinish.LIFT_METAL + 0.001 and metal.albedo_color.r > 1.0
+		and ZeeWeaponFinish.reflectance(metal) >= ZeeWeaponFinish.BLACK_BELOW)
+	_check("a surface that was not black is left as it was",
+		polymer.albedo_color.is_equal_approx(Color8(18, 18, 18)) and polymer.metallic == 0.0)
+	if handed != null:
+		handed.free()
+	ZeeModelCache.clear()
+
+	_end()

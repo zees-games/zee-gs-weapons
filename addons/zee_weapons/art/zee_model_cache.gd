@@ -34,6 +34,9 @@ static var _bounds: Dictionary = {}
 ## rather than once per frame for as long as somebody is holding it.
 static var _complained: Dictionary = {}
 
+## Paths whose black surfaces have been lifted ([method ZeeWeaponFinish.lift_black]).
+static var _lifted: Dictionary = {}
+
 ## Where `res://assets/` is on this machine. `res://` everywhere but inside a mounted pack.
 static var _asset_root: String = "res://"
 
@@ -54,6 +57,7 @@ static func set_asset_root(root: String) -> void:
 	_scenes.clear()
 	_bounds.clear()
 	_complained.clear()
+	_lifted.clear()
 
 
 ## [param path], under [method set_asset_root] when it names the shipped art. A path that
@@ -223,6 +227,10 @@ static func instantiate(path: String) -> Node3D:
 	var made: Node = (res.value as PackedScene).instantiate()
 
 	if made is Node3D:
+		# Once per model: the materials are the imported resources, shared by every copy.
+		if not _lifted.has(path):
+			_lifted[path] = true
+			ZeeWeaponFinish.lift_black(made)
 		return made
 
 	# A .glb always instantiates as a Node3D. A .tscn a game substituted might not, and
@@ -283,6 +291,7 @@ static func clear() -> void:
 	_scenes.clear()
 	_bounds.clear()
 	_complained.clear()
+	_lifted.clear()
 
 
 ## How many models are held. For a console command and the self-test.
