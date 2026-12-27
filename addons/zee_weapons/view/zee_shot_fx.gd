@@ -39,9 +39,6 @@ const MAX_LIVE := 48
 ## it has its own budget: sharing [constant MAX_LIVE] let a held minigun evict its own tracers.
 const MAX_MARKS := 32
 
-## The drawing steps gs-sim takes over; a subclass that overrides one keeps the script's.
-const STEPS: PackedStringArray = ["_animate", "_advance_shells", "_advance_marks", "_distance_scale", "_screen_width"]
-
 ## Put a node in this group to have a shot that lands on it drawn as a hit on a body (a red
 ## burst, no mark), whatever its class. A character, a ragdoll's bone and this group are bodies.
 const BODY_GROUP := &"zee_body"
@@ -328,42 +325,9 @@ func play_eject(port: Transform3D, id: StringName, speed_scale: float = 1.0) -> 
 		"pos": port.origin,
 		"vel": (out * 1.0 + up * randf_range(0.5, 0.9) + back * randf_range(0.0, 0.35)) * speed,
 		"spin": Vector3(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0), randf_range(-18.0, 18.0)),
-		"age": 0.0,
 		"delay": float(profile.get("delay", 0.0)),
 		"basis": port.basis.orthonormalized(),
 	})
-
-
-func _advance_shells(delta: float) -> void:
-	if _native_shells != null:
-		_fly_shells_native(delta, shell_life)
-		return
-	var kept: Array[Dictionary] = []
-	for shell in _shells:
-		var node: MeshInstance3D = shell["node"]
-		if not is_instance_valid(node):
-			continue
-		var wait: float = shell["delay"]
-		if wait > 0.0:
-			shell["delay"] = wait - delta
-			kept.append(shell)
-			continue
-		shell["age"] = float(shell["age"]) + delta
-		if float(shell["age"]) >= shell_life:
-			node.visible = false
-			_shell_pool.append(node)
-			continue
-		var vel: Vector3 = shell["vel"]
-		vel.y -= 9.8 * delta
-		shell["vel"] = vel
-		shell["pos"] = (shell["pos"] as Vector3) + vel * delta
-		var spun: Basis = (shell["basis"] as Basis) * Basis.from_euler((shell["spin"] as Vector3) * delta)
-		shell["basis"] = spun.orthonormalized()
-		var length_scale := node.scale
-		node.global_transform = Transform3D((shell["basis"] as Basis).scaled_local(length_scale), shell["pos"])
-		node.visible = true
-		kept.append(shell)
-	_shells = kept
 
 
 ## A body the server says this machine's shot hit, at [param at], the shot travelling along
@@ -433,94 +397,10 @@ func advance(delta: float) -> void:
 		_advance_marks(delta)
 
 	if not _shells.is_empty():
-		_advance_shells(delta)
+		_fly_shells_native(delta, shell_life)
 
-	if _live.is_empty():
-		return
-	if _native_fx != null:
-		_advance_live_native(delta)
-		return
-
-	var kept: Array[Dictionary] = []
-
-	for fx in _live:
-		var node: Node3D = fx["node"]
-		if not is_instance_valid(node):
-			continue
-
-		fx["age"] = float(fx["age"]) + delta
-		var through := float(fx["age"]) / float(fx["life"])
-
-		if through >= 1.0:
-			_pool.retire_fx(fx, pool_effects, pool_max_idle)
-			continue
-
-		_animate(fx, node, through)
-		kept.append(fx)
-
-	_live = kept
-
-
-## gs-sim draws the effects; a row it leaves to the script is drawn by [method _animate].
-func _advance_live_native(delta: float) -> void:
-	var out := _draw_live_native(delta)
-	for i: int in range(1 + int(out[0]), out.size(), 2):
-		var fx: Dictionary = _live[int(out[i])]
-		fx["age"] = out[i + 1] * float(fx["life"])
-		_animate(fx, fx["node"], out[i + 1])
-
-
-func _draws_itself() -> bool:
-	if get_script() == ZeeShotFx:
-		return false
-	return not ResourceLoader.exists(HOOKS_PATH) or load(HOOKS_PATH).overridden(self, ZeeShotFx, STEPS, "shot effects")
-
-
-func _animate(fx: Dictionary, node: Node3D, through: float) -> void:
-	match fx["kind"]:
-		&"tracer":
-			# A streak that travels, rather than a line that appears: a line from the gun
-			# to the wall all at once reads as a laser, and a short bright segment moving
-			# along it reads as something that was fired.
-			var from: Vector3 = fx["from"]
-			var to: Vector3 = fx["to"]
-			var length: float = fx["length"]
-			var total := from.distance_to(to)
-			var head := minf(total, total * through * 1.15 + length * 0.5)
-			var tail := maxf(0.0, head - length)
-			var mid := from.lerp(to, ((head + tail) * 0.5) / maxf(0.001, total))
-			var span := maxf(0.001, head - tail)
-			_place_along(node, mid, to - from, span, _screen_width(mid, float(fx["width"])))
-		&"beam", &"petal":
-			node.transparency = through
-		&"flashlight":
-			(node as OmniLight3D).light_energy = float(fx["energy"]) * (1.0 - through)
-		&"flash":
-			var grow := 1.0 + through * 0.6
-			node.scale = Vector3.ONE * float(fx["size"]) * grow
-			node.transparency = through * through
-			var light: Variant = fx.get("light")
-			if light is OmniLight3D and is_instance_valid(light):
-				(light as OmniLight3D).light_energy = float(fx["energy"]) * (1.0 - through)
-		&"spark":
-			var near := _distance_scale(node.global_position)
-			node.scale = Vector3.ONE * float(fx["size"]) * near * (1.0 - through * 0.5)
-			node.transparency = through
-		&"puff":
-			var far := _distance_scale(node.global_position)
-			node.scale = Vector3.ONE * float(fx["size"]) * far * (0.6 + through * 1.4)
-			node.transparency = 0.1 + through * 0.9
-		&"hit":
-			# A burst that opens fast and is gone: on a body the news is "that landed", and a
-			# cloud hanging on a moving target trails behind it.
-			var near := _distance_scale(node.global_position)
-			node.scale = Vector3.ONE * float(fx["size"]) * near * (0.7 + sqrt(through) * 0.8)
-			node.transparency = through * through
-		&"mist":
-			var far := _distance_scale(node.global_position)
-			node.global_position = (fx["origin"] as Vector3) + (fx["drift"] as Vector3) * float(fx["age"])
-			node.scale = Vector3.ONE * float(fx["size"]) * far * (0.5 + through * 1.2)
-			node.transparency = 0.3 + through * 0.7
+	if not _live.is_empty():
+		_draw_live_native(delta)
 
 
 # --- Building effects -------------------------------------------------------
@@ -760,6 +640,8 @@ func _impact(at: Vector3, normal: Vector3, kind: StringName, mark: bool) -> void
 ## a spark and a puff are gone in a third of a second, and a player correcting their aim reads
 ## the group on the wall.
 func _mark(at: Vector3, facing: Vector3) -> void:
+	if not _pick_native_fx():
+		return
 	if _marks.size() >= MAX_MARKS:
 		_tell_native_fx(&"pop_mark")
 		_pool.retire_fx(_marks.pop_front(), pool_effects, pool_max_idle)
@@ -775,19 +657,19 @@ func _mark(at: Vector3, facing: Vector3) -> void:
 	var spin := Basis(facing, randf() * TAU)
 	node.global_transform = Transform3D(spin * Basis(x * size, y * size, facing),
 		at + facing * 0.004)
-	_pick_native_fx()
-	_marks.append({"node": node, "age": 0.0})
-	_tell_native_mark(node)
+	_marks.append({"node": node})
+	_native_fx.call(&"push_mark", node)  # perf-lint: allow dynamic_call GSSimShotEffects is made through ClassDB (optional library)
 
 
 func _add(node: Node3D, fx: Dictionary) -> void:
+	fx["node"] = node
+	if not _pick_native_fx():
+		_pool.retire_fx(fx, pool_effects, pool_max_idle)
+		return
 	if _live.size() >= MAX_LIVE:
 		_tell_native_fx(&"pop_front")
 		_pool.retire_fx(_live.pop_front(), pool_effects, pool_max_idle)
 
-	fx["node"] = node
-	fx["age"] = 0.0
-	_pick_native_fx()
 	_live.append(fx)
 	_push_native_fx(node, fx)
 

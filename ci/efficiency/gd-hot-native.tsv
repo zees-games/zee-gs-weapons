@@ -14,11 +14,8 @@ addons/zee_weapons/runtime/zee_weapon_rig.gd::simulate_idle_row::hot_gdscript	2
 addons/zee_weapons/view/zee_belt_feed.gd::step::hot_gdscript	1
 addons/zee_weapons/view/zee_charge_fx.gd::_process::hot_gdscript	1
 addons/zee_weapons/view/zee_charge_fx.gd::advance::hot_gdscript	48
-addons/zee_weapons/view/zee_shot_fx.gd::_advance_live_native::hot_gdscript	5
-addons/zee_weapons/view/zee_shot_fx.gd::_advance_shells::hot_gdscript	29
-addons/zee_weapons/view/zee_shot_fx.gd::_animate::hot_gdscript	39
 addons/zee_weapons/view/zee_shot_fx.gd::_process::hot_gdscript	1
-addons/zee_weapons/view/zee_shot_fx.gd::advance::hot_gdscript	26
+addons/zee_weapons/view/zee_shot_fx.gd::advance::hot_gdscript	10
 addons/zee_weapons/view/zee_view_model.gd::_advance_release::hot_gdscript	6
 addons/zee_weapons/view/zee_view_model.gd::_apply_hands_lens::hot_gdscript	1
 addons/zee_weapons/view/zee_view_model.gd::_default_reload_keys::hot_gdscript	1

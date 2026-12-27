@@ -1,63 +1,49 @@
 extends "zee_shot_fx_audio.gd"
 
-## The live effects, wall marks and spent cases of [ZeeShotFx], and the gs-sim classes that age and draw them when the
-## library is installed: `GSSimShotEffects` and `GSSimShells`, row for row with the lists here. Without them, with
-## [member native_effects] off, or for a subclass that overrides a drawing step, the script steps the lists.
+## The live effects, wall marks and spent cases of [ZeeShotFx], and the gs-sim classes that age, draw and end them:
+## `GSSimShotEffects` and `GSSimShells`, row for row with the lists here. There is no script version: without the
+## library a shot leaves no effect, mark or case, and everything else about it is unchanged.
 
 const ShotFxPool := preload("zee_shot_fx_pool.gd")
-
-const HOOKS_PATH := "res://addons/gs_core/core/gs_native_hooks.gd"
 
 ## How long a mark on the world shows, in seconds.
 const MARK_LIFE := 8.0
 
-## `GSSimShotEffects`'s number for each kind; an older library hands a number it does not know back to the script.
+## `GSSimShotEffects`'s number for each kind.
 const NATIVE_KINDS: Dictionary[StringName, int] = {
 	&"tracer": 8, &"beam": 1, &"petal": 1, &"flashlight": 2, &"flash": 9, &"spark": 4, &"puff": 5, &"hit": 6, &"mist": 7,
 }
-
-## Whether gs-sim steps the lists. A shooter follows a change once a list is empty.
-static var native_effects: bool = true
 
 ## Keep finished effect nodes hidden for the next shot (zee_shot_fx_pool.gd), at most
 ## [member pool_max_idle] per pool (0 = unlimited; MAX_LIVE and MAX_MARKS bound it anyway).
 @export var pool_effects: bool = true
 @export_range(0, 512) var pool_max_idle: int = 0
 
-## What each effect still alive is: {node, age, life, kind, ...}. The age stands still while gs-sim steps it.
+## What each effect still alive is: {node, life, kind, ...}. gs-sim holds the age.
 var _live: Array[Dictionary] = []
 
-## The marks on the world still showing: {node, age}. See [constant ZeeShotFx.MAX_MARKS].
+## The marks on the world still showing: {node}. See [constant ZeeShotFx.MAX_MARKS].
 var _marks: Array[Dictionary] = []
 
-## Spent cases in the air: {node, pos, vel, spin, basis, age, delay}. Finished nodes wait,
+## Spent cases in the air: {node, pos, vel, spin, basis, delay}, as they were thrown. Finished nodes wait,
 ## hidden, in [member _shell_pool] and are never freed until the carrier is.
 var _shells: Array[Dictionary] = []
 var _shell_pool: Array[MeshInstance3D] = []
 var _pool := ShotFxPool.new(self)  # finished effect meshes and flash lights, see pool_effects
 
-## The gs-sim halves, or null while the script steps that list.
+## The gs-sim halves, or null without the library.
 var _native_fx: RefCounted
 var _native_shells: RefCounted
 
 
-## Whether a subclass draws for itself, so gs-sim must not. [ZeeShotFx] answers.
-func _draws_itself() -> bool:
-	return true
-
-
-## Picks who steps the effects and marks. Called before a row is added; only empty lists change hands.
-func _pick_native_fx() -> void:
-	if not (_live.is_empty() and _marks.is_empty()):
-		return
-	var want := native_effects and ClassDB.class_exists(&"GSSimShotEffects") and not _draws_itself()
-	if want != (_native_fx != null):
-		_native_fx = ClassDB.instantiate(&"GSSimShotEffects") if want else null
+## Makes the gs-sim half on first use. False without the library: the caller then drops its node.
+func _pick_native_fx() -> bool:
+	if _native_fx == null and ClassDB.class_exists(&"GSSimShotEffects"):
+		_native_fx = ClassDB.instantiate(&"GSSimShotEffects")
+	return _native_fx != null
 
 
 func _push_native_fx(node: Node3D, fx: Dictionary) -> void:
-	if _native_fx == null:
-		return
 	var kind: int = NATIVE_KINDS.get(fx["kind"], -1)
 	var a := Vector3.ZERO
 	var b := Vector3.ZERO
@@ -85,14 +71,14 @@ func _tell_native_fx(what: StringName) -> void:
 
 ## Adds a thrown case, newest last: the dictionary [member _shells] describes.
 func _add_shell(shell: Dictionary) -> void:
-	if _shells.is_empty():
-		var want := native_effects and ClassDB.class_exists(&"GSSimShells") and not _draws_itself()
-		if want != (_native_shells != null):
-			_native_shells = ClassDB.instantiate(&"GSSimShells") if want else null
+	var node: MeshInstance3D = shell["node"]
+	if _native_shells == null and ClassDB.class_exists(&"GSSimShells"):
+		_native_shells = ClassDB.instantiate(&"GSSimShells")
+	if _native_shells == null:
+		_shell_pool.append(node)
+		return
 	_shells.append(shell)
-	if _native_shells != null:
-		var node: MeshInstance3D = shell["node"]
-		_native_shells.call(&"push", node, shell["pos"], shell["vel"], 9.8, shell["spin"], shell["basis"], shell["delay"], 1.0, node.scale)  # perf-lint: allow dynamic_call GSSimShells is made through ClassDB (optional library)
+	_native_shells.call(&"push", node, shell["pos"], shell["vel"], 9.8, shell["spin"], shell["basis"], shell["delay"], 1.0, node.scale)  # perf-lint: allow dynamic_call GSSimShells is made through ClassDB (optional library)
 
 
 ## Takes the oldest case's node for the next one.
@@ -117,46 +103,19 @@ func _fly_shells_native(delta: float, life: float) -> void:
 			_shell_pool.append(node)
 
 
-## The other half of [method _pick_native_fx] for a mark.
-func _tell_native_mark(node: Node3D) -> void:
-	if _native_fx != null:
-		_native_fx.call(&"push_mark", node)  # perf-lint: allow dynamic_call GSSimShotEffects is made through ClassDB (optional library)
-
-
 ## Ages the marks, fades them and retires the ones past [constant MARK_LIFE]. A mark holds, then fades over its last
 ## quarter: one that fades from the start is gone before anybody looks at the wall.
+# native-twin: GSSimShotEffects.advance_marks
 func _advance_marks(delta: float) -> void:
-	if _native_fx != null:
-		var done: int = _native_fx.call(&"advance_marks", delta, MARK_LIFE)  # perf-lint: allow dynamic_call GSSimShotEffects is made through ClassDB (optional library)
-		for i: int in done:
-			_pool.retire_fx(_marks.pop_front(), pool_effects, pool_max_idle)
-		return
-	var kept := 0
-	for mark: Dictionary in _marks:
-		var held: Variant = mark["node"]
-		if not is_instance_valid(held):
-			continue
-		var node := held as Node3D
-		mark["age"] = float(mark["age"]) + delta
-		var through := float(mark["age"]) / MARK_LIFE
-		if through >= 1.0:
-			_pool.retire(node, pool_effects, pool_max_idle)
-			continue
-		node.transparency = clampf((through - 0.75) / 0.25, 0.0, 1.0)
-		_marks[kept] = mark
-		kept += 1
-	_marks.resize(kept)
+	var done: int = _native_fx.call(&"advance_marks", delta, MARK_LIFE)  # perf-lint: allow dynamic_call GSSimShotEffects is made through ClassDB (optional library)
+	for i: int in done:
+		_pool.retire_fx(_marks.pop_front(), pool_effects, pool_max_idle)
 
 
-## Ages and draws the effects in gs-sim and retires the ended ones. Returns its answer, for the rows left to the
-## script: (index in [member _live], share of its life gone) pairs from [code]1 + out[0][/code] on.
-func _draw_live_native(delta: float) -> PackedFloat64Array:
-	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
+## Ages and draws the effects in gs-sim, which answers the indices in [member _live] that ended, ascending.
+func _draw_live_native(delta: float) -> void:
+	var camera := get_viewport().get_camera_3d() if is_inside_tree() else null
 	var eye := camera.global_position if camera != null else Vector3.ZERO
-	var out: PackedFloat64Array = _native_fx.call(&"advance", delta, camera != null, eye)  # perf-lint: allow dynamic_call GSSimShotEffects is made through ClassDB (optional library)
-	for gone: int in int(out[0]):
-		var at := int(out[1 + gone]) - gone
-		var fx: Dictionary = _live[at]
-		_live.remove_at(at)
-		_pool.retire_fx(fx, pool_effects, pool_max_idle)
-	return out
+	var ended: PackedInt32Array = _native_fx.call(&"advance", delta, camera != null, eye)  # perf-lint: allow dynamic_call GSSimShotEffects is made through ClassDB (optional library)
+	for gone: int in ended.size():
+		_pool.retire_fx(_live.pop_at(ended[gone] - gone), pool_effects, pool_max_idle)

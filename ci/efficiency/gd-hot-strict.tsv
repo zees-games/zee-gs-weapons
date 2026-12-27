@@ -28,7 +28,6 @@ addons/zee_weapons/content/zee_ads_rules.gd::strafe_for::unported_gdscript	6
 addons/zee_weapons/content/zee_ads_rules.gd::sway_for::unported_gdscript	1
 addons/zee_weapons/content/zee_ads_rules.gd::value_for::unported_gdscript	10
 addons/zee_weapons/content/zee_ads_rules.gd::zoom_for::unported_gdscript	2
-addons/zee_weapons/content/zee_pack_scan.gd::kept::unported_gdscript	5
 addons/zee_weapons/content/zee_weapon_damage.gd::blast::unported_gdscript	7
 addons/zee_weapons/content/zee_weapon_damage.gd::dart::unported_gdscript	8
 addons/zee_weapons/content/zee_weapon_damage.gd::energy::unported_gdscript	5
@@ -93,12 +92,9 @@ addons/zee_weapons/view/zee_scope_overlay.gd::lens_fov_share::unported_gdscript	
 addons/zee_weapons/view/zee_shot_fx_audio.gd::_play::unported_gdscript	19
 addons/zee_weapons/view/zee_shot_fx_audio.gd::play_equip::unported_gdscript	4
 addons/zee_weapons/view/zee_shot_fx_audio.gd::play_reload_shell::unported_gdscript	2
-addons/zee_weapons/view/zee_shot_fx_materials.gd::_distance_scale::unported_gdscript	4
-addons/zee_weapons/view/zee_shot_fx_materials.gd::_screen_width::unported_gdscript	3
-addons/zee_weapons/view/zee_shot_fx_native.gd::_advance_marks::unported_gdscript	20
-addons/zee_weapons/view/zee_shot_fx_native.gd::_draw_live_native::unported_gdscript	9
+addons/zee_weapons/view/zee_shot_fx_native.gd::_advance_marks::unported_gdscript	3
+addons/zee_weapons/view/zee_shot_fx_native.gd::_draw_live_native::unported_gdscript	5
 addons/zee_weapons/view/zee_shot_fx_native.gd::_fly_shells_native::unported_gdscript	9
-addons/zee_weapons/view/zee_shot_fx_pool.gd::light::unported_gdscript	8
 addons/zee_weapons/view/zee_shot_fx_pool.gd::retire::unported_gdscript	10
 addons/zee_weapons/view/zee_shot_fx_pool.gd::retire_fx::unported_gdscript	6
 addons/zee_weapons/view/zee_sight_fit.gd::fade::unported_gdscript	6

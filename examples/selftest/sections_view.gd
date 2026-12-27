@@ -755,6 +755,6 @@ class _ChargeSource:
 func _shown_opaque(fx: ZeeShotFx) -> bool:
 	for fx_row: Dictionary in fx._live:
 		var node: GeometryInstance3D = fx_row["node"]
-		if not node.visible or node.transparency != 0.0 and fx_row["age"] == 0.0:
+		if not node.visible or node.transparency != 0.0:
 			return false
 	return true
