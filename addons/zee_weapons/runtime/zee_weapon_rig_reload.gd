@@ -64,18 +64,6 @@ func _on_dry_used(slot: int) -> void:
 	_fx.play_dry(_listen_at(), carried.def.id if carried != null else &"")
 
 
-## One shell sound for every round a per-round reload has added since the last tick.
-func _per_round_sound() -> void:
-	var carried := arsenal.current()
-	if carried == null or not carried.def.reload_per_round:
-		_rounds_seen = -1
-		return
-	# The last round lands on the tick the reload ends, so compare before checking is_reloading.
-	if _rounds_seen >= 0 and carried.magazine > _rounds_seen and _fx != null:
-		_fx.play_reload_shell(_listen_at())
-	_rounds_seen = carried.magazine if arsenal.is_reloading() else -1
-
-
 func _listen_at() -> Vector3:
 	return (_player as Node3D).global_position if _player is Node3D else Vector3.ZERO
 
@@ -112,20 +100,9 @@ func _on_switched(_from: int, to: int) -> void:
 	_switch_ticks = maxi(1, arsenal.ticks_for(carried.def, carried.def.deploy_ticks) if carried != null else 1)
 
 
+## How far the running reload is, 0 to 1; 0 with none.
 func _reload_fraction(tick: int) -> float:
-	# The arsenal decides whether a reload runs; this rig only times it. Firing, a switch, a drop and a rollback end a reload
-	# without announcing it, so a start tick kept past its end would play the reload pose for ever.
-	if _reload_started < 0 or _reload_ticks <= 0 or not arsenal.is_reloading():
-		return 0.0
-
-	return fposmod(float(tick - _reload_started) / float(_reload_ticks), 1.0)
-
-
-func _charge_fraction(tick: int, def: GSWeaponDef) -> float:
-	if _charge_started < 0 or def == null or not def.is_charged():
-		return 0.0
-
-	return arsenal.charge_for(def, tick - _charge_started)
+	return _picture.reload_fraction(self, tick) if _picture != null else 0.0  # perf-lint: allow dynamic_call optional native class, one call per frame
 
 
 ## Tracks a charged weapon's draw, so the view model can pull the weapon back.

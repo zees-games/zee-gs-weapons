@@ -12,7 +12,8 @@ const BASH_BEHAVIOUR := "res://addons/zee_weapons/behaviour/zee_weapon_bash.gd"
 
 ## Parts of the tick that gs-sim's [code]GSSimRigTurn[/code] runs; an override of one is never called.
 const _MOVED: PackedStringArray = ["_simulate_aimed", "_can_aim", "_aim_along_sprint_barrel", "_aim_along_wall_barrel",
-	"_advance_bash", "_idle_tick", "_idle_before", "_idle_after"]
+	"_advance_bash", "_idle_tick", "_idle_before", "_idle_after", "_deploy_fraction", "_reload_fraction",
+	"_charge_fraction", "_per_round_sound"]
 
 ## gs-sim's tick of a rig.
 static var _turn: RefCounted = GSNativeHooks.make(&"GSSimRigTurn", "weapon rigs do not tick")
@@ -277,51 +278,36 @@ func is_replaying() -> bool:
 	return _replaying
 
 
-## Everything the player sees, from state the simulation has already settled.
-## Skipped during a replay: the simulation re-runs after a correction, a model rebuild, punch and sound must not.
+## Everything the player sees, from state the simulation has already settled: gs-sim's [code]GSSimRigPicture[/code] tells
+## both models what changed and plays the shell sounds. Nothing on a server or a replayed tick.
 func _update_presentation(tick: int) -> void:
-	if _replaying or role == Role.SERVER:
-		return
+	if _picture != null:
+		_picture.tell(self, tick)  # perf-lint: allow dynamic_call optional native class, one call per frame
 
-	var def := arsenal.current_def()
-	var id := def.id if def != null else &""
 
-	if id != _shown:
-		_shown = id
-		var art: ZeeWeaponArt = ZeeWeaponArtTable.table().get(id, null)
-		# A profile's `extra: art:` overrides the table's art, as a figure's held gun does.
-		if art != null and def != null and def.params.get("art") is Dictionary:
-			art = art.with_overrides(def.params["art"])
+## The weapon to show has changed (called by gs-sim, before the tick's numbers): both models take its art.
+func _weapon_shown(id: StringName, def: GSWeaponDef) -> void:
+	_shown = id
+	var art: ZeeWeaponArt = ZeeWeaponArtTable.table().get(id, null)
+	# A profile's `extra: art:` overrides the table's art, as a figure's held gun does.
+	if art != null and def != null and def.params.get("art") is Dictionary:
+		art = art.with_overrides(def.params["art"])
 
-		if def != null and ads_rules != null:
-			ads_rules.set_def_row(def.id, def.params.get("ads"))
-
-		if _view != null:
-			_view.equip(art)
-			_view.set_kick_params(def.params if def != null else {})
-
-		if _world != null:
-			_world.equip(art)
-
-		_shown_fit = ""
-		_shown_fit_known = false
-		equipped.emit(id)
-		if _fx != null and _fx_origin_known and id != &"":
-			_fx.play_equip(_listen_at(), def != null and ZeeWeaponIds.TAG_THROWN in def.tags, id)
-
-	_show_fitting()
-	_fx_origin_known = true
-	_per_round_sound()
+	if def != null and ads_rules != null:
+		ads_rules.set_def_row(def.id, def.params.get("ads"))
 
 	if _view != null:
-		_view.on_deploy(_deploy_fraction(tick))
-		_view.on_reload(_reload_fraction(tick))
-		charge_shown = _charge_fraction(tick, def)
-		_view.on_charge(charge_shown)
+		_view.equip(art)
+		_view.set_kick_params(def.params if def != null else {})
 
 	if _world != null:
-		_world.on_switching(arsenal.is_switching())
-		_world.on_reloading(arsenal.is_reloading())
+		_world.equip(art)
+
+	_shown_fit = ""
+	_shown_fit_known = false
+	equipped.emit(id)
+	if _fx != null and _fx_origin_known and id != &"":
+		_fx.play_equip(_listen_at(), def != null and ZeeWeaponIds.TAG_THROWN in def.tags, id)
 
 
 ## Tells both models what is fitted to the weapon in hand, when that changes.
@@ -376,6 +362,8 @@ func on_landed(impact: float) -> void:
 
 ## Everything back to rest: a respawn, a teleport, a correction that moved the carrier.
 func on_reset() -> void:
+	if _picture != null:
+		_picture.forget()
 	if _fx != null:
 		_fx.stop_flashes()
 	if _view != null:
@@ -424,20 +412,9 @@ func muzzle_transform() -> Transform3D:
 	return Transform3D.IDENTITY
 
 
-# Counted here, not read off the arsenal: it keeps reload progress private, and exposing a fraction would tie
-# the simulation's interface to one animation. The rig listens to the signals and counts ticks itself.
-
+## How far the weapon is up, 0 to 1: down through a holster, back up through a deploy, 1 at rest.
 func _deploy_fraction(tick: int) -> float:
-	if _switch_started < 0 or _switch_ticks <= 0:
-		return 1.0
-
-	var through := clampf(
-		float(tick - _switch_started) / float(_switch_ticks), 0.0, 1.0
-	)
-
-	# A holster runs the animation down and a deploy runs it back up. One number for
-	# both is why this is a fraction rather than a flag.
-	return through if _switch_deploying else 1.0 - through
+	return _picture.deploy_fraction(self, tick) if _picture != null else 1.0  # perf-lint: allow dynamic_call optional native class, one call per frame
 
 
 ## The motion-only context an idle tick hands the arsenal (see [member GSWeaponArsenal.idle_posture]).

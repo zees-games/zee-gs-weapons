@@ -59,12 +59,9 @@ addons/zee_weapons/content/zee_weapon_profiles.gd::tune::unported_gdscript	1
 addons/zee_weapons/runtime/zee_weapon_input.gd::sample::unported_gdscript	13
 addons/zee_weapons/runtime/zee_weapon_rig.gd::current_def::unported_gdscript	1
 addons/zee_weapons/runtime/zee_weapon_rig_reload.gd::_advance_charge::unported_gdscript	9
-addons/zee_weapons/runtime/zee_weapon_rig_reload.gd::_charge_fraction::unported_gdscript	3
 addons/zee_weapons/runtime/zee_weapon_rig_reload.gd::_listen_at::unported_gdscript	1
 addons/zee_weapons/runtime/zee_weapon_rig_reload.gd::_notice_holster::unported_gdscript	7
 addons/zee_weapons/runtime/zee_weapon_rig_reload.gd::_notice_switch_end::unported_gdscript	3
-addons/zee_weapons/runtime/zee_weapon_rig_reload.gd::_per_round_sound::unported_gdscript	7
-addons/zee_weapons/runtime/zee_weapon_rig_reload.gd::_reload_fraction::unported_gdscript	3
 addons/zee_weapons/runtime/zee_weapon_rig_state.gd::_ease_class_aim::unported_gdscript	5
 addons/zee_weapons/runtime/zee_weapon_rig_state.gd::_keep_previous::unported_gdscript	3
 addons/zee_weapons/runtime/zee_weapons_statics.gd::release::unported_gdscript	32

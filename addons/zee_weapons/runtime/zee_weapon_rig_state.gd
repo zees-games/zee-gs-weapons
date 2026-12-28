@@ -107,8 +107,8 @@ var _bash_ready_tick: int = 0
 var _reload_started: int = -1
 var _reload_ticks: int = 0
 
-## The current weapon's magazine last tick of a per-round reload, to hear each shell go in; -1 otherwise.
-var _rounds_seen: int = -1
+## What this rig last told its models; one per rig.
+var _picture: RefCounted = GSNativeHooks.make(&"GSSimRigPicture", "weapon models do not follow the rig")
 
 ## False until the first presentation tick, so the weapon a carrier spawns with is not an "equip".
 var _fx_origin_known: bool = false

@@ -2,14 +2,12 @@
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
 addons/zee_weapons/art/zee_art_provider.gd::tick_rate::hot_gdscript	1
 addons/zee_weapons/runtime/zee_weapon_rig.gd::_can_aim::hot_gdscript	8
-addons/zee_weapons/runtime/zee_weapon_rig.gd::_deploy_fraction::hot_gdscript	6
 addons/zee_weapons/runtime/zee_weapon_rig.gd::_idle_after::hot_gdscript	5
 addons/zee_weapons/runtime/zee_weapon_rig.gd::_idle_before::hot_gdscript	6
 addons/zee_weapons/runtime/zee_weapon_rig.gd::_idle_tick::hot_gdscript	8
 addons/zee_weapons/runtime/zee_weapon_rig.gd::_show_fitting::hot_gdscript	18
 addons/zee_weapons/runtime/zee_weapon_rig.gd::_simulate_aimed::hot_gdscript	50
 addons/zee_weapons/runtime/zee_weapon_rig.gd::_tag_aimed_shots::hot_gdscript	3
-addons/zee_weapons/runtime/zee_weapon_rig.gd::_update_presentation::hot_gdscript	32
 addons/zee_weapons/runtime/zee_weapon_rig.gd::simulate_idle_row::hot_gdscript	2
 addons/zee_weapons/view/zee_belt_feed.gd::step::hot_gdscript	1
 addons/zee_weapons/view/zee_charge_fx.gd::_process::hot_gdscript	1
