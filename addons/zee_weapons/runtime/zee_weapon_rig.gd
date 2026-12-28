@@ -10,6 +10,13 @@ const CHANNEL := "zee.rig"
 
 const BASH_BEHAVIOUR := "res://addons/zee_weapons/behaviour/zee_weapon_bash.gd"
 
+## Parts of the tick that gs-sim's [code]GSSimRigTurn[/code] runs; an override of one is never called.
+const _MOVED: PackedStringArray = ["_simulate_aimed", "_can_aim", "_aim_along_sprint_barrel", "_aim_along_wall_barrel",
+	"_advance_bash", "_idle_tick", "_idle_before", "_idle_after"]
+
+## gs-sim's tick of a rig.
+static var _turn: RefCounted = GSNativeHooks.make(&"GSSimRigTurn", "weapon rigs do not tick")
+
 ## Layers the wall probe stops on beyond the shot mask: set it to what stops the carrier (clip brushes and fences a shot passes), so the gun lowers at them.
 @export_flags_3d_physics var wall_extra_mask: int = 0:
 	set(v):
@@ -49,6 +56,7 @@ func setup() -> GSResult:
 
 	arsenal.catalogue = catalogue if catalogue != null else ZeeWeaponPack.catalogue()
 	arsenal.tick_rate = tick_rate
+	GSNativeHooks.moved(self, GSNativeHooks.stock(self, "zee_weapon_rig.gd"), _MOVED, "weapon rig", "_record_use, _advance_charge or _update_presentation")
 	arsenal.authority = authority
 
 	var ready_res := arsenal.setup()
@@ -185,93 +193,39 @@ func simulate_tick(
 ) -> GSWeaponOutcome:
 	if not _ready_for_use:
 		return GSWeaponOutcome.nothing("setup() has not been called.")
-
-	_last_tick = tick
-
-	# A shooter with nothing pressed and nothing under way: no context to build, no command to copy.
-	if ctx == null and arsenal.is_idle_for(command, _previous_command):
-		return _idle_tick(command, tick)
-
-	var context := ctx if ctx != null else _context_for(tick)
-	context.tick = tick
-	context.authority = authority
-	if _view != null:
-		_view.set_sprinting(context.sprinting)
-	_aim_along_sprint_barrel(context)
-	_aim_along_wall_barrel(context)
-
-	_notice_holster(tick)
-
-	var outcome := _simulate_aimed(command, context)
-
-	_notice_switch_end()
-
-	if outcome.used:
-		_record_use(outcome)
-
-	var bash_outcome := _advance_bash(command, context, tick)
-
-	if bash_outcome != null and bash_outcome.used:
-		_record_use(bash_outcome)
-		bashed.emit(bash_outcome)
-		outcome = bash_outcome
-
-	_advance_charge(command, tick)
-	_update_presentation(tick)
-
-	_keep_previous(command)
-	return outcome
+	if _turn == null:
+		return GSWeaponOutcome.nothing("gs-sim is not loaded.")
+	var out: GSWeaponOutcome = _turn.call(&"tick", self, command, tick, ctx, GSWeaponBehaviour.idle_gate != 0, true, false)  # perf-lint: allow dynamic_call one native call runs the whole step
+	return out if out != null else GSWeaponOutcome.nothing("The tick did not run.")
 
 
-## Turns [member GSWeaponContext.direction] to where the sprint carry points the barrel (full blend, from the art, so a server and a replay agree without reading the rendered pose). The origin stays the eye.
-func _aim_along_sprint_barrel(context: GSWeaponContext) -> void:
-	if not (context.sprinting and context.sprint_shot_follows_barrel):
-		return
-	var art := current_art()
-	if art == null or absf(context.direction.dot(Vector3.UP)) > 0.999:
-		return
-	var rot: Vector3 = art.sprint_rotation if art.sprint_rotation.is_finite() \
-		else ZeeWeaponArtTable.sprint_view(art.pose)[1]
-	var hand := Basis.from_euler(Vector3(deg_to_rad(rot.x), deg_to_rad(rot.y), deg_to_rad(rot.z)))
-	var aim := Basis.looking_at(context.direction, Vector3.UP)
-	context.direction = (aim * (hand * Vector3.FORWARD)).normalized()
+## The sprint carry's rotation in degrees for art that sets none.
+func _sprint_rotation(art: ZeeWeaponArt) -> Vector3:
+	return ZeeWeaponArtTable.sprint_view(art.pose)[1]
+
+
+## The accuracy class's aim spread, hip spread and aim recoil for [param b], for the values it leaves at -1.
+func _class_preset(b: GSWeaponBallistics, def: GSWeaponDef) -> Vector3:
+	var klass := GSWeaponAccuracyClass.resolve(b.accuracy_class, def.tags, def.id)
+	return Vector3(GSWeaponAccuracyClass.preset(klass, "spread_aim"), GSWeaponAccuracyClass.preset(klass, "spread_hip"),
+		GSWeaponAccuracyClass.preset(klass, "recoil_aim"))
+
+
+## Tells the view model whether its carrier sprints, on a tick that builds no context.
+func _show_sprint(tick: int) -> void:
+	if _view != null and _player != null:
+		_view.set_sprinting(GSWeaponPlayerBridge.posture_for(_player, tick).sprinting)
 
 
 ## Sideways speed last given to [method drive_view]; the wall shot tilts with it, as the drawn gun does. A server sets it from `context.extra[&"strafe"]` instead.
 var _drive_strafe: float = 0.0
 
 
-## Turns [member GSWeaponContext.direction] to where a wall has pushed the barrel, recomputed each tick from the carrier's eye, aim and speed so a server, a prediction and a replay agree without the rendered pose. The origin stays the eye: a muzzle inside the wall would shoot through it.
-func _aim_along_wall_barrel(context: GSWeaponContext) -> void:
-	if ads_rules == null or not (_player is Node3D):
-		return
-	var def := current_def()
-	if def == null or not ads_rules.wall_shot_for(def.id):
-		return
-	var art := _art_for(def)
-	if art == null:
-		return
-	# A sprinting gun is drawn without the wall push, so the shot is not turned by it either.
-	var guard := 1.0 if context.sprinting else ads_progress()
-	var turn := wall_barrel(context.origin, context.direction, art, context.speed, guard, float(context.extra.get(&"strafe", _drive_strafe)))
-	if turn != Basis.IDENTITY:
-		var aim := Basis.looking_at(context.direction, Vector3.UP if absf(context.direction.dot(Vector3.UP)) < 0.999 else Vector3.FORWARD)
-		context.direction = (aim * (turn * Vector3.FORWARD)).normalized()
-
-
 ## The rotation (view space) a wall puts on the held gun's barrel for an eye at [param origin] looking along [param direction].
 func wall_barrel(origin: Vector3, direction: Vector3, art: ZeeWeaponArt, speed: float, aim: float, strafe: float = 0.0) -> Basis:
-	var node := _player as Node3D
-	if node == null or not node.is_inside_tree() or node.get_world_3d() == null:
+	if _turn == null or art == null:
 		return Basis.IDENTITY
-	var up := Vector3.UP if absf(direction.dot(Vector3.UP)) < 0.999 else Vector3.FORWARD
-	var eye := Transform3D(Basis.looking_at(direction, up), origin)
-	var exclude: Array[RID] = []
-	if node is CollisionObject3D:
-		exclude.append((node as CollisionObject3D).get_rid())
-	var mask := (_fx.collision_mask if _fx != null else wall_shot_mask) | wall_extra_mask
-	return ZeeWallSlam.barrel_turn(node.get_world_3d().direct_space_state, eye, art.hip_muzzle(arsenal.fitting_ref(arsenal.current_slot()) if arsenal != null else null), ads_rules.view_scale_for(art.id),
-		ads_rules.wall_for(art.id), 1.0, 1.0, speed, aim, mask, true, exclude, strafe)
+	return _turn.call(&"wall_barrel", self, origin, direction, art, speed, aim, strafe, true)  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## Whether [method simulate_tick] with this command and no context takes the idle path, so a host can hand the
@@ -284,98 +238,9 @@ func would_idle(command: GSWeaponCommand) -> bool:
 ## (gs-weapon's 9-float posture row) and its idle_still answer as [param still]: a native weapon takes it in one call
 ## (gs-weapon API 44, [code]idle_tick_row[/code]). Same result as the plain idle tick.
 func simulate_idle_row(command: GSWeaponCommand, tick: int, row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
-	_last_tick = tick
-	return _idle_tick(command, tick, row, still)
-
-
-## What [method simulate_tick] does when [method GSWeaponArsenal.is_idle_for] holds: with no button
-## down there is no aim, bash or use, so only the bookkeeping that every tick does is left. A non-empty
-## [param row] is the idle posture as [method simulate_idle_row] takes it.
-func _idle_tick(command: GSWeaponCommand, tick: int, row := PackedFloat64Array(), still := false) -> GSWeaponOutcome:
-	_idle_before(tick)
-	var outcome := arsenal.idle_tick() if row.is_empty() else arsenal.idle_tick_row(row, still)
-	_idle_after(command, tick)
-	return outcome
-
-
-## The idle tick's bookkeeping before the arsenal's step.
-func _idle_before(tick: int) -> void:
-	# Sprinting is just movement: no button is down, so this is the path a sprint usually takes.
-	if _view != null and _player != null:
-		_view.set_sprinting(GSWeaponPlayerBridge.posture_for(_player, tick).sprinting)
-	_notice_holster(tick)
-	_ads_move = 1.0
-	_ads_progress = 0.0
-	_aim_ticks = 0
-
-
-## The idle tick's bookkeeping after the arsenal's step.
-func _idle_after(command: GSWeaponCommand, tick: int) -> void:
-	_notice_switch_end()
-	_advance_charge(command, tick)
-	_update_presentation(tick)
-
-	# The previous command is only read for its buttons and slot; copy it only when they differ.
-	if _previous_command == null or _previous_command.buttons != 0 or _previous_command.slot != command.slot:
-		_keep_previous(command)
-
-
-## The arsenal's tick with the spread scaled while the command holds the aim button. The scale
-## is put back after, so the def is never left changed; it follows the command, so a replay agrees.
-func _simulate_aimed(command: GSWeaponCommand, context: GSWeaponContext) -> GSWeaponOutcome:
-	_ads_move = 1.0
-	_ads_progress = 0.0
-	var def := arsenal.current_def()
-	if def != null and ads_rules != null:
-		ads_rules.set_def_row(def.id, def.params.get("ads"))
-	if not _can_aim(command, def, context):
-		_aim_ticks = 0
-		return arsenal.simulate_tick(command, context, _previous_command)
-	var art: ZeeWeaponArt = ZeeWeaponArtTable.table().get(def.id, null)
-	var b := def.tuning as GSWeaponBallistics
-	if b == null:
-		return arsenal.simulate_tick(command, context, _previous_command)
-	_aim_ticks += 1
-	_ads_move = ads_rules.move_speed_for(def.id)
-	# The spread closes as the sights come up, over the weapon's aim time, counted in ticks so a replay agrees.
-	var seconds := ads_rules.aim_time_for(def.id, art.aim_time if art != null else 0.16)
-	var ramp := clampf(float(_aim_ticks) / maxf(seconds * float(tick_rate), 1.0), 0.0, 1.0)
-	_ads_progress = ramp
-	var k := lerpf(1.0, ads_rules.spread_for(def.id), ramp)
-	# A shot before the fire threshold is held back; at 1 nothing fires until the sights are up, at 0 a quick scope is allowed.
-	var fire_min := ads_rules.quickscope_fire_min_for(def.id)
-	if ramp < fire_min and (command.buttons & GSWeaponCommand.BUTTON_ATTACK) != 0:
-		command = command.duplicate_command()
-		command.buttons &= ~GSWeaponCommand.BUTTON_ATTACK
-	# Locals, not an array: this runs every aimed tick.
-	var kept_spread := b.spread
-	var kept_moving := b.spread_moving
-	var kept_airborne := b.spread_airborne
-	var kept_bloom := b.bloom
-	var kept_pitch := b.recoil_pitch
-	var kept_yaw := b.recoil_yaw
-	var kept_spread_aim := b.spread_aim
-	var kept_recoil_aim := b.recoil_aim
-	var rk := lerpf(1.0, ads_rules.recoil_for(def.id), ramp)
-	b.recoil_pitch *= rk
-	b.recoil_yaw *= rk
-	b.spread *= k
-	b.spread_moving *= k
-	b.spread_airborne *= k
-	b.bloom *= k
-	_ease_class_aim(b, def, ramp)
-	var outcome := arsenal.simulate_tick(command, context, _previous_command)
-	b.spread = kept_spread
-	b.spread_moving = kept_moving
-	b.spread_airborne = kept_airborne
-	b.bloom = kept_bloom
-	b.recoil_pitch = kept_pitch
-	b.recoil_yaw = kept_yaw
-	b.spread_aim = kept_spread_aim
-	b.recoil_aim = kept_recoil_aim
-	if outcome.used and outcome.kind == GSWeaponOutcome.KIND_SHOT:
-		_tag_aimed_shots(outcome, art != null and art.aim_scoped)
-	return outcome
+	if _turn == null:
+		return GSWeaponOutcome.nothing("gs-sim is not loaded.")
+	return _turn.call(&"idle_tick", self, command, tick, row, still, false)  # perf-lint: allow dynamic_call one native call runs the whole step
 
 
 ## The aim facts [method _tag_aimed_shots] put on a shot, for a stat rule: `ads_progress` (-1 when untagged) and `quickscope`.
@@ -383,26 +248,6 @@ static func aim_facts(shot: GSShot) -> Dictionary:
 	if shot == null:
 		return {"ads_progress": -1.0, "quickscope": false}
 	return {"ads_progress": float(shot.get_meta(&"ads_progress", -1.0)), "quickscope": bool(shot.get_meta(&"quickscope", false))}
-
-
-## Marks each shot fired while the sights were still coming up: `ads_progress` (0 to 1) always, `quickscope` true for a scope fired before it landed. Metadata, because a shot is gs-combat's.
-func _tag_aimed_shots(outcome: GSWeaponOutcome, scoped: bool) -> void:
-	for shot in outcome.shots:
-		shot.set_meta(&"ads_progress", _ads_progress)
-		shot.set_meta(&"quickscope", scoped and _ads_progress < 1.0)
-
-
-## Whether the aim bit counts: the server does not take it on trust. Needs rules, a weapon that
-## aims (rules and art), and a rifle that is neither being switched to nor reloaded, and a carrier not sprinting under `sv_sprint_noaim`.
-func _can_aim(command: GSWeaponCommand, def: GSWeaponDef, context: GSWeaponContext = null) -> bool:
-	if ads_rules == null or ads_button == 0 or def == null or (command.buttons & ads_button) == 0:
-		return false
-	if context != null and context.sprinting and context.sprint_blocks_aim:
-		return false
-	if not ads_rules.enabled_for(def.id) or arsenal.is_switching() or arsenal.is_reloading():
-		return false
-	var art: ZeeWeaponArt = ZeeWeaponArtTable.table().get(def.id, null)
-	return art == null or art.aim_enabled
 
 
 ## The walk-speed multiplier of the last simulated command: [member ZeeAdsRules] move speed while it
@@ -430,43 +275,6 @@ func end_replay() -> void:
 
 func is_replaying() -> bool:
 	return _replaying
-
-
-## The alt-fire, simulated here because gs-weapon's arsenal routes one button (see [ZeeWeaponBash]).
-## The cooldown lives in [member _bash_ready_tick], travels in [method snapshot] and rolls back, so a correction cannot bash twice.
-func _advance_bash(
-	command: GSWeaponCommand, context: GSWeaponContext, tick: int
-) -> GSWeaponOutcome:
-	if _bash == null or not allow_bash:
-		return null
-
-	if not command.just_pressed(GSWeaponCommand.BUTTON_ALT, _previous_command):
-		return null
-
-	if arsenal.is_switching() or tick < _bash_ready_tick:
-		return null
-
-	var def := arsenal.current_def()
-
-	if not ZeeWeaponBash.can_bash(def):
-		return null
-
-	_bash.for_def(def)
-
-	# A bash interrupts a reload, the same as firing does. Unlike firing, it can always
-	# afford to: a bash spends nothing, so there is no order-of-operations trap here of
-	# the kind that made gs-weapon's `_try_use` check payment before cancelling.
-	arsenal.cancel_reload()
-	_reload_started = -1
-
-	var outcome := _bash.use(context)
-
-	if outcome.used:
-		# The bash's cooldown is in the row's ticks, like any outcome's; the arsenal does not
-		# see this outcome, so the rig scales it by the same rule the arsenal would.
-		_bash_ready_tick = tick + maxi(1, arsenal.ticks_for(def, outcome.cooldown_ticks))
-
-	return outcome
 
 
 ## Everything the player sees, from state the simulation has already settled.

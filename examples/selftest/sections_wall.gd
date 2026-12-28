@@ -290,20 +290,20 @@ func _wall_barrel_tilt(rig: ZeeWeaponRig, ctx: GSWeaponContext, art: ZeeWeaponAr
 	via_extra.origin = ctx.origin
 	via_extra.direction = Vector3.FORWARD
 	via_extra.extra[&"strafe"] = 4.0
-	rig._aim_along_wall_barrel(via_extra)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, via_extra, true)
 	var via_arg := Basis.looking_at(Vector3.FORWARD) * (strafing * Vector3.FORWARD)
 	_check("a server hands the strafe in the context and gets the same shot", via_extra.direction.is_equal_approx(via_arg.normalized()))
 	rig.drive_view(Vector2.ZERO, 0.0, true, false, 4.0)
 	var via_drive := GSWeaponContext.new()
 	via_drive.origin = ctx.origin
 	via_drive.direction = Vector3.FORWARD
-	rig._aim_along_wall_barrel(via_drive)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, via_drive, true)
 	_check("the strafe given to drive_view is the strafe the shot tilts with", via_drive.direction.is_equal_approx(via_extra.direction))
 	rig.drive_view(Vector2.ZERO, 0.0, true, false, 0.0)
 	_check("aimed fully the barrel stays on the sight line", rig.wall_barrel(ctx.origin, Vector3.FORWARD, art, 0.0, 1.0).is_equal_approx(Basis.IDENTITY))
 	rig.ads_rules.set_def_row(art.id, {"wall_shot": false})
 	ctx.direction = Vector3.FORWARD
-	rig._aim_along_wall_barrel(ctx)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, ctx, true)
 	_check("a profile with wall_shot off keeps the crosshair line", ctx.direction.is_equal_approx(Vector3.FORWARD))
 
 
@@ -339,7 +339,7 @@ func _wall_barrel() -> void:
 	wall.position = Vector3(0, 1, -(reach * 4.0))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	rig._aim_along_wall_barrel(ctx)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, ctx, true)
 	_check("open air leaves the shot on the crosshair line", ctx.direction.is_equal_approx(Vector3.FORWARD))
 	var tips := []
 	for f in [0.8, 0.5, 0.3]:
@@ -347,7 +347,7 @@ func _wall_barrel() -> void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		ctx.direction = Vector3.FORWARD
-		rig._aim_along_wall_barrel(ctx)
+		ZeeWeaponRig._turn.aim_along_wall_barrel(rig, ctx, true)
 		tips.append(ctx.direction)
 	_check("a wall inside the reach lifts the shot above the crosshair (%.3f)" % tips[1].y, tips[1].y > 0.01)
 	_check("a closer wall lifts it more (%.3f -> %.3f)" % [tips[0].y, tips[2].y], tips[2].y > tips[0].y)
@@ -356,8 +356,8 @@ func _wall_barrel() -> void:
 	var again := GSWeaponContext.new()
 	again.origin = ctx.origin
 	again.direction = Vector3.FORWARD
-	rig._aim_along_wall_barrel(ctx)
-	rig._aim_along_wall_barrel(again)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, ctx, true)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, again, true)
 	_check("the same state gives the same shot, so a client and a server agree", ctx.direction.is_equal_approx(again.direction))
 	_wall_barrel_tilt(rig, ctx, art)
 	var running := GSWeaponContext.new()
@@ -367,7 +367,7 @@ func _wall_barrel() -> void:
 	wall.position = Vector3(0, 1, -(reach * 0.3 + 0.5))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	rig._aim_along_wall_barrel(running)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, running, true)
 	_check("a sprinting shot is not turned by the wall, like the drawn gun", running.direction.is_equal_approx(Vector3.FORWARD))
 	wall.position = Vector3.ZERO
 	carrier.queue_free()
