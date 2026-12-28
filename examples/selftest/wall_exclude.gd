@@ -52,7 +52,7 @@ func run() -> void:
 	suite._end()
 
 
-## [ZeeWallSlam]'s muzzle, side and sweep probes with a character 0.35 m ahead and a wall 0.9 m ahead.
+## [ZeeWallSlam]'s muzzle and side probes with a character 0.35 m ahead and a wall 0.9 m ahead.
 func _slam_probes(room: Node3D) -> void:
 	_slab(room, CharacterBody3D.new(), -0.4)
 	_slab(room, StaticBody3D.new(), -0.95)
@@ -60,23 +60,20 @@ func _slam_probes(room: Node3D) -> void:
 	var space := room.get_world_3d().direct_space_state
 	var ahead := Vector3(0.0, 0.0, -1.0)
 	var none: Array[RID] = []
-	var hit := ZeeWallSlam.probe_from(space, Transform3D.IDENTITY, 1.2, MASK, true, none, ahead, 0.05, 0.5, 30.0, 0.1)
-	suite._check("the muzzle ray steps over a character to the wall behind it (depth %.3f)" % hit["depth"], absf(hit["depth"] - 0.35) < 0.02)
-	var up: float = (hit["sides"] as Dictionary)["up"]
-	suite._check("the side rays step over a character to the wall behind it (up %.3f)" % up, up > 0.2)
-	var swept := ZeeWallSlam._sweep(space, Vector3.ZERO, ahead, 1.25, 0.05, MASK, none, true)
-	suite._check("the swept sphere steps over a character to the wall behind it (%.3f m)" % swept["distance"],
-			absf(swept["distance"] - 0.9) < 0.05)
-	var lean := ZeeWallSlam.probe_from(space, Transform3D.IDENTITY, 1.2, MASK, true, none, ahead, 0.05, 0.5, 30.0, 0.1, 0.0, true)
-	suite._check("sides_if_blocked keeps the sides when a wall blocks", is_equal_approx(lean["depth"], hit["depth"]) and is_equal_approx((lean["sides"] as Dictionary)["up"], up))
-	var clear := ZeeWallSlam.probe_from(space, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 5.0)), 1.2, MASK, true, none, ahead, 0.05, 0.5, 30.0, 0.1, 0.0, true)
-	var full := ZeeWallSlam.probe_from(space, Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 5.0)), 1.2, MASK, true, none, ahead, 0.05, 0.5, 30.0, 0.1)
-	suite._check("sides_if_blocked on a clear view has depth 0 as the full probe does", clear["depth"] == 0.0 and full["depth"] == 0.0)
-	var keep := ZeeWallSlam.probe_from(space, Transform3D.IDENTITY, 1.2, MASK, false, none, ahead, 0.05, 0.5, 30.0)
-	suite._check("with characters counted the ray stops on the character (depth %.3f)" % keep["depth"], keep["depth"] > hit["depth"])
-	var after := ZeeWallSlam.probe_from(space, Transform3D.IDENTITY, 1.2, MASK, true, none, ahead, 0.05, 0.5, 30.0)
+	var row := {"margin": 0.05, "max": 0.5, "floor_look": 30.0, "cast": 0.0}
+	var prober := ZeeWallSlam.prober
+	var hit: PackedFloat64Array = prober.probe(space, Transform3D.IDENTITY, 1.2, MASK, true, none, ahead, row, 0.1, false)
+	suite._check("the muzzle ray steps over a character to the wall behind it (depth %.3f)" % hit[0], absf(hit[0] - 0.35) < 0.02)
+	suite._check("the side rays step over a character to the wall behind it (up %.3f)" % hit[4], hit[4] > 0.2)
+	var away := Transform3D(Basis.IDENTITY, Vector3(0.0, 0.0, 5.0))
+	var clear: PackedFloat64Array = prober.probe(space, away, 1.2, MASK, true, none, ahead, row, 0.1, true)
+	var full: PackedFloat64Array = prober.probe(space, away, 1.2, MASK, true, none, ahead, row, 0.1, false)
+	suite._check("the bounding sphere on a clear view gives depth 0 as the full probe does", clear[0] == 0.0 and full[0] == 0.0)
+	var keep: PackedFloat64Array = prober.probe(space, Transform3D.IDENTITY, 1.2, MASK, false, none, ahead, row, 0.1, false)
+	suite._check("with characters counted the ray stops on the character (depth %.3f)" % keep[0], keep[0] > hit[0])
+	var after: PackedFloat64Array = prober.probe(space, Transform3D.IDENTITY, 1.2, MASK, true, none, ahead, row, 0.1, true)
 	suite._check("a skipped character does not leak into the caller's list or the next probe",
-			none.is_empty() and is_equal_approx(after["depth"], hit["depth"]))
+			none.is_empty() and is_equal_approx(after[0], hit[0]))
 
 
 ## [ZeeWorldModel]'s wall ray starts WALL_ARM behind the hand: through the carrier's own body (excluded), and past a

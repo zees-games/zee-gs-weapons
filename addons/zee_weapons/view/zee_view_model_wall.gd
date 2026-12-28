@@ -11,6 +11,13 @@ extends "zee_view_model_hands.gd"
 
 var _strafe_now: float = 0.0
 
+## The numbers one call of [code]GSSimGunSpring[/code] reads ([code]settle[/code] and [code]carry[/code]), reused.
+var _wall_settle := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+var _wall_carry := PackedFloat64Array([0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0])
+
+## gs-sim's posed box maths behind [method weapon_cut_depth]; null without the library.
+static var _boxer: Object = ClassDB.instantiate(&"GSSimPosedBox") if ClassDB.class_exists(&"GSSimPosedBox") else null
+
 var _overlay: ZeeViewOverlay = null
 
 const ViewZClip := preload("zee_view_zclip.gd")
@@ -39,33 +46,52 @@ func _drop_wall_pass() -> void:
 func _overlay_wanted() -> bool:
 	return is_visible_in_tree() and _wall.amount > (0.002 if _overlay.is_active() else 0.02)
 
-## Pulls the weapon back and up when its muzzle would be inside a wall. The probe is cast against the un-retracted pose, so the answer does not feed back into itself.
+## Pulls the weapon back and up when its muzzle would be inside a wall. The probe is cast against the un-retracted pose, so the answer does not
+## feed back into itself. The probe and the spring are gs-sim's; without the library the gun does not answer a wall.
 func _advance_wall(delta: float) -> void:
-	var on := feel_rules.wall_retract > 0.0 and _weapon != null and is_inside_tree()
+	var spring := ZeeWallSlam.spring
+	var prober := ZeeWallSlam.prober
+	if spring == null or prober == null:
+		return
 	var w := _wall_numbers()
-	var target := 0.0
-	if on:
-		var muzzle := muzzle_transform().origin
-		var cam: Node3D = (get_parent() as Node3D) if get_parent() is Node3D else self
-		var to_muzzle := muzzle - cam.global_position
+	var hit := ZeeWallSlam.NO_HIT
+	var eye := Transform3D.IDENTITY
+	var to_muzzle := Vector3.ZERO
+	var seen := 0.0
+	if feel_rules.wall_retract > 0.0 and _weapon != null and is_inside_tree():
+		var parent := get_parent() as Node3D
+		eye = parent.global_transform if parent != null else global_transform
+		to_muzzle = muzzle_transform().origin - eye.origin
 		var dist := to_muzzle.length()
 		if dist > 0.01:
 			var scale_now: float = ads_rules.view_scale_for(_art.id) if ads_rules != null and _art != null else 2.0
-			var reach := ZeeWallSlam.reach_of(dist, scale_now, w["reach"])
-			var hit := ZeeWallSlam.probe(self, reach, wall_mask, wall_ignore_characters, _wall_exclude(), to_muzzle / dist,
-				w["margin"], w["max"], w["floor_look"], w["spread"] / maxf(scale_now, 0.1), w["cast"])
-			target = hit["depth"]
-			if target > 0.0:
-				# Walking into the wall pushes the spring's rest point deeper: force decides how far the gun gives.
-				target = minf(target + clampf(_speed * 0.012, 0.0, 0.1) * w["impulse"], w["max"])
-			_wall.aim_at(hit["normal"], _speed, _strafe_now)
-			_wall.set_lean(hit["sides"], _screen_offset(to_muzzle, cam), w["lean"])
-	_wall.step(target, delta, w["stiffness"], w["damping"], w["lean_rate"])
+			# perf-lint: allow dynamic_call optional native class, one call per frame
+			hit = prober.probe(get_world_3d().direct_space_state, eye, ZeeWallSlam.reach_of(dist, scale_now, w["reach"]), wall_mask,
+				wall_ignore_characters, _wall_exclude(), to_muzzle / dist, w, w["spread"] / maxf(scale_now, 0.1), true)
+			seen = 1.0
+	_wall_settle[0] = seen
+	_wall_settle[1] = _speed
+	_wall_settle[2] = _strafe_now
+	_wall_settle[3] = w["impulse"]
+	_wall_settle[4] = w["max"]
+	_wall_settle[5] = w["lean"]
+	_wall_settle[6] = w["stiffness"]
+	_wall_settle[7] = w["damping"]
+	_wall_settle[8] = w["lean_rate"]
+	_wall_settle[9] = delta
+	# perf-lint: allow dynamic_call optional native class, one call per frame
+	_wall.unpack(spring.settle(_wall.packed(), hit, eye, to_muzzle, _wall_settle))
 	if _wall.amount > 0.0:
 		var rest := _animated.global_position
+		_wall_carry[0] = feel_rules.wall_retract
+		_wall_carry[1] = feel_rules.wall_tilt
+		_wall_carry[2] = w["push"]
+		_wall_carry[3] = w["nudge"]
 		# The sprint carry already holds the gun off the wall; the push on top of it swings the gun into the eye.
-		var guard := maxf(aim_fraction(), smoothstep(0.0, 1.0, _sprint))
-		_animated.transform = _wall.offset(feel_rules.wall_retract, feel_rules.wall_tilt, w["push"], w["nudge"], guard, w["impulse"]) * _animated.transform
+		_wall_carry[4] = maxf(aim_fraction(), smoothstep(0.0, 1.0, _sprint))
+		_wall_carry[5] = w["impulse"]
+		# perf-lint: allow dynamic_call optional native class, one call per frame
+		_animated.transform = spring.carry(_wall.packed(), _wall_carry, _animated.transform, Vector3.ZERO)
 		_keep_off_near_plane(rest)
 
 ## Slides the view model away from the eye until no part of the hands is nearer than the near plane plus a margin, and no shown part of the weapon is cut
@@ -92,53 +118,14 @@ func _keep_off_near_plane(rest: Vector3 = Vector3.INF) -> void:
 ## How far (metres) the weapon must move away from [param camera] so no drawn mesh's bounds cross the plane [param clear] in front of
 ## the eye inside the view (with a margin); 0 when none does.
 func weapon_cut_depth(camera: Camera3D, clear: float) -> float:
-	if _holder == null:
+	if _holder == null or _boxer == null:
 		return 0.0
 	var half_h := clear * tan(deg_to_rad(camera.fov) * 0.5) * 1.25
 	var size := camera.get_viewport().get_visible_rect().size if camera.get_viewport() != null else Vector2(16.0, 9.0)
 	var half := Vector2(half_h * size.x / maxf(size.y, 1.0), half_h)
 	var view_rect := PackedVector2Array([-half, Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)])
-	var inverse := camera.global_transform.affine_inverse()
-	var worst := 0.0
-	for mesh in HandReach.meshes(_holder):
-		if mesh.mesh == null or not mesh.is_visible_in_tree():
-			continue
-		var to_eye := inverse * mesh.global_transform
-		var box := mesh.get_aabb()
-		var corners: Array[Vector3] = []
-		var nearest := INF
-		for i in 8:
-			corners.append(to_eye * box.get_endpoint(i))
-			nearest = minf(nearest, -corners[i].z)
-		if nearest < clear and _section_meets(corners, clear, view_rect):
-			worst = maxf(worst, clear - nearest)
-	return worst
-
-## Whether the box with view-space [param corners] (AABB.get_endpoint order: bit 0 z, bit 1 y, bit 2 x) cuts the plane [param depth]
-## in front of the eye in a section that overlaps [param view_rect] (x, y on that plane).
-static func _section_meets(corners: Array[Vector3], depth: float, view_rect: PackedVector2Array) -> bool:
-	var section := PackedVector2Array()
-	for i in 8:
-		for bit: int in [1, 2, 4]:
-			var j: int = i | bit
-			if j == i:
-				continue
-			var da := -corners[i].z - depth
-			var db := -corners[j].z - depth
-			if (da < 0.0) == (db < 0.0):
-				continue
-			var p := corners[i].lerp(corners[j], da / (da - db))
-			section.append(Vector2(p.x, p.y))
-	var hull := Geometry2D.convex_hull(section) if section.size() >= 3 else PackedVector2Array()
-	if hull.size() > 1 and hull[0] == hull[hull.size() - 1]:
-		hull.remove_at(hull.size() - 1)
-	return hull.size() >= 3 and not Geometry2D.intersect_polygons(hull, view_rect).is_empty()
-
-## Where the muzzle sits on the screen relative to the crosshair, as a view-space slope (x right, y up).
-func _screen_offset(to_muzzle: Vector3, cam: Node3D) -> Vector2:
-	var local := cam.global_basis.inverse() * to_muzzle
-	var depth := maxf(-local.z, 0.05)
-	return Vector2(local.x, local.y) / depth
+	# perf-lint: allow dynamic_call optional native class, one call per frame
+	return _boxer.cut_depth(HandReach.meshes(_holder), camera.global_transform.affine_inverse(), clear, view_rect)
 
 ## The wall response's numbers for the held weapon (the profile's, or the defaults).
 func _wall_numbers() -> Dictionary:

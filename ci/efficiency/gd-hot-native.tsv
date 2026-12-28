@@ -24,7 +24,6 @@ addons/zee_weapons/view/zee_view_model.gd::_process::hot_gdscript	1
 addons/zee_weapons/view/zee_view_model.gd::advance::hot_gdscript	22
 addons/zee_weapons/view/zee_view_model.gd::arms_hidden_by_scope::hot_gdscript	1
 addons/zee_weapons/view/zee_view_model.gd::scope_arms_hide_at::hot_gdscript	3
-addons/zee_weapons/view/zee_wall_slam.gd::step::hot_gdscript	13
 addons/zee_weapons/view/zee_weapon_view_warm.gd::_end::hot_gdscript	20
 addons/zee_weapons/view/zee_weapon_view_warm.gd::_let_gate_go::hot_gdscript	9
 addons/zee_weapons/view/zee_weapon_view_warm.gd::_paths::hot_gdscript	6

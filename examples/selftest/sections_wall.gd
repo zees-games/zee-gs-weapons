@@ -4,10 +4,6 @@ extends "res://examples/selftest/sections_reload.gd"
 
 
 func _wall_obstruction_maths() -> void:
-	_check("obstruction maths: no hit is 0", ZeeWallSlam.obstruction(0.45, INF) == 0.0)
-	_check("a hit past the muzzle and margin is 0", ZeeWallSlam.obstruction(0.45, 0.6) == 0.0)
-	_check("a hit short of the muzzle is positive", ZeeWallSlam.obstruction(0.45, 0.3) > 0.1)
-	_check("the retract is capped", ZeeWallSlam.obstruction(0.9, 0.0) == 0.34)
 	_check("world model: no wall is no pull", ZeeWorldModel.wall_pull(INF, 0.8) == 0.0)
 	_check("world model: a wall past the gun is no pull", ZeeWorldModel.wall_pull(1.5, 0.8) == 0.0)
 	_check("world model: a wall inside the gun pulls it back by the overlap", is_equal_approx(ZeeWorldModel.wall_pull(1.0, 0.8), 0.29))
@@ -15,23 +11,35 @@ func _wall_obstruction_maths() -> void:
 	_check("the reach is the drawn distance over the drawn scale", is_equal_approx(ZeeWallSlam.reach_of(1.0, 2.0, 1.0), 0.5))
 
 
+## One settle of gs-sim's spring from a hit row: depth, normal, then the depths up, down, left and right of the muzzle.
+func _slam_settle(slam: ZeeWallSlam, hit: PackedFloat64Array, speed: float, frames: int, to_muzzle := Vector3(0.0, 0.0, -1.0), lean := 1.0) -> float:
+	var peak := 0.0
+	for i in range(frames):
+		slam.unpack(ZeeWallSlam.spring.settle(slam.packed(), hit, Transform3D.IDENTITY, to_muzzle,
+			PackedFloat64Array([1.0, speed, 0.0, 1.0, 0.34, lean, 160.0, 20.0, 10.0, 1.0 / 60.0])))
+		peak = maxf(peak, slam.amount)
+	return peak
+
+
+## Where that spring holds a gun at rest, [param guard] being how far aiming or sprinting takes the push off.
+func _slam_carry(slam: ZeeWallSlam, guard := 0.0) -> Transform3D:
+	return ZeeWallSlam.spring.carry(slam.packed(), PackedFloat64Array([1.0, 1.0, 1.0, 0.6, guard, 1.0, 1.0]), Transform3D.IDENTITY, Vector3.ZERO)
+
+
 func _wall_slam_response() -> void:
 	# The response: a spring that settles, direction by approach speed, and nothing while aimed.
 	var slam := ZeeWallSlam.new()
-	var peak := 0.0
-	for i in range(120):
-		slam.step(0.2, 1.0 / 60.0)
-		peak = maxf(peak, slam.amount)
+	var peak := _slam_settle(slam, PackedFloat64Array([0.2, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 0.0, 120)
 	_check("the spring settles on its target with little overshoot (%.4f, peak %.4f)" % [slam.amount, peak],
 		absf(slam.amount - 0.2) < 0.002 and peak < 0.24)
-	slam.aim_at(Vector3(0.6, 0.0, 0.8), 0.0)
-	var slow := slam.offset(1.0, 1.0)
-	slam.aim_at(Vector3(0.0, 0.0, 1.0), 8.0)
-	var fast := slam.offset(1.0, 1.0)
+	_slam_settle(slam, PackedFloat64Array([0.2, 0.6, 0.0, 0.8, 0.0, 0.0, 0.0, 0.0]), 0.0, 120)
+	var slow := _slam_carry(slam)
+	_slam_settle(slam, PackedFloat64Array([0.2, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 8.0, 120)
+	var fast := _slam_carry(slam)
 	_check("a slow angled approach nudges up and sideways (%s)" % str(slow.origin), slow.origin.y > 0.01 and absf(slow.origin.x) > 0.01)
 	_check("a fast head-on sprint pushes back harder with no nudge (%.3f vs %.3f)" % [fast.origin.z, slow.origin.z],
 		fast.origin.z > slow.origin.z and absf(fast.origin.x) < 0.001 and fast.origin.y < 0.001)
-	var aimed := slam.offset(1.0, 1.0, 1.0, 0.6, 1.0)
+	var aimed := _slam_carry(slam, 1.0)
 	_check("fully aimed the gun is not moved off the sight line", aimed.origin.is_zero_approx() and aimed.basis.is_equal_approx(Basis.IDENTITY))
 
 
@@ -271,16 +279,15 @@ func _wall_lean() -> void:
 	var on_left := view.wall_lean()
 	_check("a wall on the right turns the barrel left, on the left right (%.2f / %.2f)" % [on_right.x, on_left.x], on_right.x > on_left.x + 0.4 and on_right.x > 0.0 and on_left.x < 0.0)
 	var slam := ZeeWallSlam.new()
-	slam.amount = 0.2
-	slam.set_lean({"up": 0.3, "down": 0.0, "left": 0.0, "right": 0.2}, Vector2(0.1, -0.1))
-	for i in range(60):
-		slam.step(0.2, 1.0 / 60.0)
-	var aimed := slam.offset(1.0, 1.0, 1.0, 0.6, 1.0)
+	var corner := PackedFloat64Array([0.2, 0.0, 0.0, 1.0, 0.3, 0.0, 0.0, 0.2])
+	var low_right := Vector3(0.1, -0.1, -1.0)
+	_slam_settle(slam, corner, 0.0, 60, low_right)
+	var aimed := _slam_carry(slam, 1.0)
 	_check("fully aimed the lean moves nothing", aimed.origin.is_zero_approx() and aimed.basis.is_equal_approx(Basis.IDENTITY))
-	var hip := slam.offset(1.0, 1.0)
+	var hip := _slam_carry(slam)
 	_check("a lean toward up-left on the right shows as a dip and a left turn (%s)" % str(slam.lean), slam.lean.y < 0.0 and slam.lean.x > 0.0 and hip.basis != Basis.IDENTITY)
-	slam.set_lean({"up": 0.3, "down": 0.0, "left": 0.0, "right": 0.2}, Vector2(0.1, -0.1), 0.0)
-	_check("lean 0 keeps the plain tilt up", slam.offset(1.0, 1.0).basis.get_euler().x > 0.0)
+	_slam_settle(slam, corner, 0.0, 60, low_right, 0.0)
+	_check("lean 0 keeps the plain tilt up", _slam_carry(slam).basis.get_euler().x > 0.0)
 	camera.queue_free()
 	wall.queue_free()
 	_end()

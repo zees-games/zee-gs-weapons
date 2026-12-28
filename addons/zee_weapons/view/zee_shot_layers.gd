@@ -86,6 +86,7 @@ func fire(weapon_class: StringName, at: Vector3, listener: Vector3) -> bool:
 
 
 ## Measures the room around [param listener] for the tail; call every frame.
+# native-twin: GSSimRoomRays.step
 func probe(delta: float, listener: Vector3, space: PhysicsDirectSpaceState3D) -> void:
 	if _ready_ok:
 		enclosure.call(&"step", delta, listener, space)
