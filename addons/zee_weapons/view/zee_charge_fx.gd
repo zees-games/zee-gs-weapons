@@ -2,27 +2,18 @@ extends Node3D
 ## The energy ball a charging weapon builds at its muzzle: grows with the draw, pulses at 100%,
 ## collapses on release, fizzles on an early one. One node per model, built on first charge.
 
-const READY := 0.98
 const SWIRL := 6
-const COLLAPSE := 0.22
+## The ball's look, in the order `GSSimChargeFx.set_look` reads it.
+const LOOK: Array[float] = [0.22, 0.0, 0.008, 0.075, 2.2, 1.0, 0.15, 0.4, 0.2, 3.5, 0.8, 2.4, 2.4, 0.6, 0.22]
 
 ## Where the ball sits, in world space; read every frame.
 var follow: Callable = Callable()
 ## False for a watcher's copy, which gets no light of its own.
 var with_light := true
 
-var _charge := 0.0
-var _shown := 0.0
-var _peak := 0.0
-var _time := 0.0
-var _collapse := -1.0
-var _fizzle := false
-var _fired_ago := 99.0
+## The ball itself (`GSSimChargeFx`), or null without the library, and then no ball is shown.
+var _drawn: RefCounted = GSNativeHooks.make(&"GSSimChargeFx", "a charging weapon shows no energy ball")
 var _ball: MeshInstance3D = null
-var _halo: MeshInstance3D = null
-var _light: OmniLight3D = null
-var _motes: Array[MeshInstance3D] = []
-var _was_ready := false
 
 signal became_ready
 signal fizzled
@@ -35,48 +26,38 @@ func _init() -> void:
 
 ## The weapon's draw, 0 to 1. Called every frame while the weapon is held.
 func set_charge(fraction: float) -> void:
-	var f := clampf(fraction, 0.0, 1.0)
-	if f <= 0.0 and _charge > 0.02 and _collapse < 0.0:
-		_collapse = 0.0
-		_peak = _charge
-		_fizzle = _fired_ago > 0.25
-		if _fizzle:
-			fizzled.emit()
-	_charge = f
-	if f > 0.0:
-		_collapse = -1.0
-		_fizzle = false
+	if _drawn == null:
+		return
+	if fraction > 0.0:
 		_build()
-		visible = true
+	if bool(_drawn.call(&"charge_to", self, fraction, follow)):  # perf-lint: allow dynamic_call optional native class, one call per charging gun
+		fizzled.emit()
 
 
 ## Everything off, for a respawn or a switch.
 func reset() -> void:
-	_charge = 0.0
-	_shown = 0.0
-	_collapse = -1.0
-	_was_ready = false
 	visible = false
+	if _drawn != null:
+		_drawn.call(&"reset")  # perf-lint: allow dynamic_call optional native class, on a weapon change
 
 
 ## The weapon fired: a collapse already under way is a shot, not a fizzle.
 func note_fired() -> void:
-	_fired_ago = 0.0
-	if _collapse >= 0.0:
-		_fizzle = false
+	if _drawn != null:
+		_drawn.call(&"note_fired")  # perf-lint: allow dynamic_call optional native class, once per shot
 
 
 ## 0 to 1 as the ball is drawn now, for a suite.
 func shown() -> float:
-	return _shown
+	return float(_drawn.call(&"shown")) if _drawn != null else 0.0  # perf-lint: allow dynamic_call optional native class, read by tests
 
 
 func is_ready() -> bool:
-	return _charge >= READY
+	return _drawn != null and bool(_drawn.call(&"is_ready"))  # perf-lint: allow dynamic_call optional native class, read on an event
 
 
 func is_fizzling() -> bool:
-	return _collapse >= 0.0 and _fizzle
+	return _drawn != null and bool(_drawn.call(&"is_fizzling"))  # perf-lint: allow dynamic_call optional native class, read on an event
 
 
 func _process(delta: float) -> void:
@@ -84,60 +65,11 @@ func _process(delta: float) -> void:
 
 
 func advance(delta: float) -> void:
-	_fired_ago += delta
-	_time += delta
-	if not visible:
+	if _drawn == null:
 		return
-
-	if follow.is_valid():
-		global_position = (follow.call() as Transform3D).origin
-
-	var level := _charge
-	var punch := 1.0
-	if _collapse >= 0.0:
-		_collapse += delta
-		var t := _collapse / COLLAPSE
-		if t >= 1.0:
-			visible = false
-			_collapse = -1.0
-			_shown = 0.0
-			_peak = 0.0
-			return
-		level = _peak * (1.0 - t)
-		punch = 1.0 + (1.4 * sin(t * PI) if not _fizzle else 0.0)
-		if _fizzle:
-			level *= 1.0 - t
-	_shown = level
-
-	var ready := _charge >= READY and _collapse < 0.0
-	if ready and not _was_ready:
+	var said := int(_drawn.call(&"step", self, delta, follow, with_light, Callable()))  # perf-lint: allow dynamic_call optional native class, one call per ball a frame
+	if said & 1 != 0:
 		became_ready.emit()
-	_was_ready = ready
-	var pulse := 1.0 + (0.18 * sin(_time * 22.0) if ready else 0.0)
-
-	var radius := lerpf(0.008, 0.075, level) * punch * pulse
-	_ball.scale = Vector3.ONE * radius
-	_halo.scale = Vector3.ONE * radius * (2.2 + level)
-	var mat := _ball.material_override as StandardMaterial3D
-	mat.albedo_color = Color(0.6, 0.9, 1.0).lerp(Color(1, 1, 1), level)
-	var halo := _halo.material_override as StandardMaterial3D
-	halo.albedo_color = Color(0.25, 0.65, 1.0, 0.15 + 0.4 * level)
-
-	if _light != null:
-		_light.visible = with_light
-		_light.light_energy = (0.2 + 3.5 * level) * punch * pulse
-		_light.omni_range = 0.8 + 2.4 * level
-
-	var spin := _time * (4.0 + 12.0 * level)
-	for i in _motes.size():
-		var a := spin + TAU * float(i) / float(SWIRL)
-		var r := radius * (2.4 + 0.6 * sin(_time * 7.0 + i))
-		var tilt := float(i % 3) * 0.9
-		var local := Vector3(cos(a) * r, sin(a) * r * cos(tilt), sin(a) * r * sin(tilt))
-		var mote := _motes[i]
-		mote.position = local
-		mote.scale = Vector3.ONE * radius * 0.22
-		mote.visible = level > 0.12
 
 
 func _build() -> void:
@@ -149,15 +81,19 @@ func _build() -> void:
 	sphere.radial_segments = 12
 	sphere.rings = 6
 	_ball = _glow_mesh(sphere, Color(0.6, 0.9, 1.0), false)
-	_halo = _glow_mesh(sphere, Color(0.25, 0.65, 1.0, 0.3), true)
+	var halo := _glow_mesh(sphere, Color(0.25, 0.65, 1.0, 0.3), true)
+	var motes: Array[MeshInstance3D] = []
 	for i in SWIRL:
 		var mote := _glow_mesh(sphere, Color(0.8, 0.95, 1.0), false)
-		_motes.append(mote)
-	_light = OmniLight3D.new()
-	_light.light_color = Color(0.45, 0.8, 1.0)
-	_light.shadow_enabled = false
-	_light.visible = with_light
-	add_child(_light)
+		motes.append(mote)
+	var light := OmniLight3D.new()
+	light.light_color = Color(0.45, 0.8, 1.0)
+	light.shadow_enabled = false
+	light.visible = with_light
+	add_child(light)
+	if _drawn != null:
+		_drawn.call(&"set_look", PackedFloat64Array(LOOK))  # perf-lint: allow dynamic_call optional native class, once per ball
+		_drawn.call(&"hold", _ball, halo, light, motes, null)  # perf-lint: allow dynamic_call optional native class, once per ball
 
 
 func _glow_mesh(mesh: Mesh, colour: Color, soft: bool) -> MeshInstance3D:

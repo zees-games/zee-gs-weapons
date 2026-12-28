@@ -123,7 +123,6 @@ addons/zee_weapons/view/zee_view_model_magazine.gd::_own_magazine::unported_gdsc
 addons/zee_weapons/view/zee_view_model_wall.gd::_overlay_wanted::unported_gdscript	1
 addons/zee_weapons/view/zee_view_overlay.gd::is_active::unported_gdscript	1
 addons/zee_weapons/view/zee_wall_slam.gd::release_statics::unported_gdscript	2
-addons/zee_weapons/view/zee_weapon_pose.gd::punch::unported_gdscript	4
 addons/zee_weapons/view/zee_weapon_pose.gd::sample_keys::unported_gdscript	33
 addons/zee_weapons/view/zee_weapon_pose.gd::set_reload_release::unported_gdscript	2
 addons/zee_weapons/view/zee_weapon_pose.gd::set_sprint::unported_gdscript	1
