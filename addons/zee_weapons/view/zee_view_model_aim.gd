@@ -130,47 +130,23 @@ func scope_lens_scale() -> float:
 	return lerpf(least, 1.0, _ease(_aim_fraction))
 
 
+## One frame of the sprint carry and the aim: it eases between the hip and the sights, places the gun there and tells the pose.
+# native-twin: GSSimZeeView.advance
 func _advance_aim(delta: float) -> void:
-	# A reload lowers the aim: the keys turn the gun about the rear sight, centimetres from the eye, and swing it out of view.
-	var reloading := _reload_fraction > 0.0 and _reload_fraction < 1.0
-	var target := 1.0 if (_aim_held and can_aim() and not reloading) else 0.0
-	var time := _art.aim_time if _art != null else 0.16
-	if ads_rules != null and _art != null:
-		time = ads_rules.aim_time_for(_art.id, time)
-		_pose.aim_sway_scale = ads_rules.sway_for(_art.id)
-		_pose.gun_strafe = ads_rules.strafe_for(_art.id)
-	if not can_aim():
-		_aim_held = false
-	_aim_fraction = move_toward(_aim_fraction, target, delta / maxf(time, 0.01))
-	_pose.set_aim(_ease(_aim_fraction))
-	_apply_aim(_ease(_aim_fraction))
+	if _view != null:
+		# perf-lint: allow dynamic_call optional native class, one call per frame
+		_view.advance(self, delta, can_aim(), _view_rules())
 
 
-## Moves and turns the Aim node so the holder sits [param f] of the way from the art's hip hold to its aim hold,
-## and tells the pose where the grip now is so a kick turns about it.
+## Puts the gun [param f] of the way from its hip hold to its aim hold, for a gun just built.
 func _apply_aim(f: float) -> void:
-	if _art == null or _aim_node == null:
-		return
+	if _view != null:
+		_view.apply(self, f)  # perf-lint: allow dynamic_call optional native class, once per build
 
-	var hip := _art.view_transform()
-	if _sight != null:
-		SightFit.fade(_sight, f)
-	if f <= 0.0:
-		_aim_node.transform = Transform3D.IDENTITY
-		_pose.pivot = hip.origin
-		return
 
-	var sight := _aim_target()
-	var turn := hip.basis.get_rotation_quaternion().slerp(
-		sight.basis.get_rotation_quaternion(), f
-	)
-	var now := Transform3D(
-		Basis(turn).scaled(Vector3.ONE * _art.view_scale), hip.origin.lerp(sight.origin, f)
-	)
-	_aim_node.transform = now * hip.affine_inverse()
-	# Aimed, the kick turns about the rear sight, not the grip, or the sight picture jumps up the screen.
-	_pose.pivot = now.origin.lerp(now * _sight_line.rear, f) if not _sight_line.is_empty() \
-		else now.origin
+## What the aim rules say of the gun in hand ([method ZeeAdsRules.view_row_for]), empty without any.
+func _view_rules() -> Array:
+	return [] if ads_rules == null or _art == null else ads_rules.view_row_for(_art.id)
 
 
 ## The holder's transform at full aim: down the measured sight line, or the art's written
@@ -226,49 +202,13 @@ func drive(look: Vector2, speed: float, on_floor: bool, crouched: bool = false, 
 	_crouched = crouched
 
 
-## Sideways speed this frame, m/s, to the right of the view. Measured as the camera's world
-## movement across its own right axis when the game did not say; a teleport (a jump of more
-## than 30 m/s) is no strafe, and the first frame has nothing to compare with.
-func _strafe_speed(delta: float) -> float:
-	if not is_nan(_strafe_given):
-		return _strafe_given
-	if not is_inside_tree():
-		return 0.0
-	var origin := global_position
-	var moved := origin - _last_origin
-	var seen := _origin_seen
-	_last_origin = origin
-	_origin_seen = true
-	if not seen or delta <= 0.0:
-		return 0.0
-	var side := moved.dot(global_transform.basis.x.normalized()) / delta
-	return side if absf(side) < 30.0 else 0.0
-
-
-func _look_delta() -> Vector2:
-	if not _look_seen:
-		_look_seen = true
-		_last_look = _look
-		return Vector2.ZERO
-
-	# Yaw wraps, and the wrap is the bug: turning from 179 to -179 degrees is two
-	# degrees of movement and reads as 358 without this, which throws the weapon clear
-	# off the screen once per full turn.
-	var delta := Vector2(
-		wrapf(_look.x - _last_look.x, -180.0, 180.0), _look.y - _last_look.y
-	)
-	_last_look = _look
-	return delta
-
-
-
 ## How much X and Y are scaled to draw at [param hands] degrees under a [param camera]-degree
 ## lens. 1 when either is not a usable field of view.
 static func lens_scale(camera: float, hands: float) -> float:
 	return GSViewLens.lens_scale(camera, hands)
 
 
-## Whether the carrier is sprinting: the weapon lowers and swings to the side, blended over [constant SPRINT_SECONDS].
+## Whether the carrier is sprinting: the weapon lowers and swings to the side, blended in and out by gs-sim.
 func set_sprinting(on: bool) -> void:
 	_sprinting = on
 

@@ -457,16 +457,6 @@ func on_reload(fraction: float) -> void:
 	_animate_magazine(_reload_fraction)
 
 
-## One frame of a cut reload's way home ([method on_reload]).
-func _advance_release(delta: float) -> void:
-	if _release <= 0.0:
-		return
-	_release = maxf(0.0, _release - delta / reload_release_seconds) if reload_release_seconds > 0.0 else 0.0
-	_pose.set_reload_release(_release_at, _ease(_release))
-	if _release <= 0.0 and _reload_fraction <= 0.0 and _seq != null and _seq_ran:
-		_end_sequence()
-
-
 static var _parts_warmed := false
 var _seq_ran := false
 var _props: ReloadProps = null
@@ -605,12 +595,11 @@ func advance(delta: float) -> void:
 	if _belt != null:
 		_belt.advance(delta)
 
-	_strafe_now = _strafe_speed(delta)
-	_advance_release(delta)
-	_pose.advance(delta, _look_delta(), _speed, _on_floor, _crouched, _strafe_now)
-	_sprint = move_toward(_sprint, 1.0 if _sprinting and sprint_pose else 0.0, delta / SPRINT_SECONDS)
-	# The sights win over the sprint carry: both at once turns a raised gun across the view and swings its stock into the eye.
-	_pose.set_sprint(_ease(_sprint) * (1.0 - aim_fraction()))
+	if _view == null:
+		return
+	# How the gun was carried: the look's turn in x and y, the sideways speed in z.
+	var carried: Vector3 = _view.begin(self, delta)  # perf-lint: allow dynamic_call optional native class, one call per frame
+	_pose.advance(delta, Vector2(carried.x, carried.y), _speed, _on_floor, _crouched, carried.z)
 	_advance_aim(delta)
 	_animated.transform = _pose.offset()
 	_advance_wall(delta)
@@ -620,15 +609,8 @@ func advance(delta: float) -> void:
 	# hand out a grip at the unscaled size (the selftest's first frame after equip did).
 	_apply_hands_lens()
 	_place_hands()
-	if _sight != null:
-		SightFit.track(_sight, (transform * _animated.transform * _aim_node.transform * _holder.transform).affine_inverse() * Vector3.ZERO)
-	# Through a scope the weapon is not drawn: the scope is the view. The built arms go with Animated;
-	# a game's own arms (arms_ref) may live anywhere, so they are hidden by name too. In the lens view too:
-	# the view model draws over the HUD, so a gun kept there covers the glass.
-	var scoped := is_scoped() or scope_picture_up()
-	_animated.visible = not scoped
-	if _arms != null:
-		_arms.visible = not (scoped or arms_hidden_by_scope())
+	# Through a scope neither the gun nor the arms are drawn, not in the lens view either: the scope is the view.
+	_view.finish(self, has_scope(), scope_arms_hide_at(), _view_rules())  # perf-lint: allow dynamic_call optional native class, one call per frame
 
 
 ## The scale that draws the hands at [member hands_fov]. See there.

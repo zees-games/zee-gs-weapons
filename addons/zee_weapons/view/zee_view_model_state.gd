@@ -96,8 +96,10 @@ var _release: float = 0.0
 ## Where the muzzle sits in the weapon's own space, measured when the model was built.
 var _muzzle := Vector3.ZERO
 
-## The look angles last frame, so sway can be driven by how far the view moved.
-var _last_look := Vector2.ZERO
+## GameSpice Sim's `GSSimZeeView`: every frame of the gun around its pose. It reads and writes this view model by name.
+var _view: RefCounted = GSNativeHooks.make(&"GSSimZeeView", "the first-person gun stays at the hip and does not move")
+
+## Whether the look was handed in before, so the first one turns nothing.
 var _look_seen := false
 
 var _built: bool = false
@@ -113,8 +115,6 @@ var _look := Vector2.ZERO
 ## measured from how this node moved between frames (a game that never heard of strafing
 ## still gets the tilt). NAN is "not handed in".
 var _strafe_given: float = NAN
-var _last_origin := Vector3.ZERO
-var _origin_seen := false
 
 ## Whether the aim button is held, and how far the weapon has come up to the eye.
 ## Presentation only: never part of a command or a snapshot.
@@ -136,9 +136,6 @@ const REFERENCE_FOV := GSViewLens.REFERENCE_FOV
 const REFERENCE_DEPTH := GSViewLens.REFERENCE_DEPTH
 ## The most the hands are drawn closer than authored, in metres.
 const MAX_PULL_IN := GSViewLens.MAX_PULL_IN
-
-## Seconds to blend the sprint carry in or out (smoothstepped); 0.2 hopped 0.2 m in three frames at 15 fps; 0.4 left sprint_fp view_pop at 0.189 (limit 0.15), 0.6 reads 0.124.
-const SPRINT_SECONDS := 0.6
 
 ## Whether sprinting changes the pose (a game's cvar to turn it off).
 var sprint_pose: bool = true

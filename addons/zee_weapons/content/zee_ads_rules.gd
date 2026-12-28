@@ -85,6 +85,9 @@ const WALL_NAMES: PackedStringArray = ["wall_reach", "wall_margin", "wall_stiffn
 var _wall_cache: Dictionary = {}
 ## Weapon id -> its [method aim_row_for] answer, emptied with [member _wall_cache].
 var _aim_rows: Dictionary = {}
+
+## [method view_row_for] by weapon id, until a value changes.
+var _view_rows: Dictionary = {}
 ## Weapon id (String) -> the `params["ads"]` value [method set_def_row] last took, so the row handed over every tick is checked once.
 var _def_src: Dictionary = {}
 
@@ -145,6 +148,7 @@ func set_value(id: StringName, key: String, value: Variant) -> bool:
 		return false
 	_wall_cache.clear()
 	_aim_rows.clear()
+	_view_rows.clear()
 	if id == &"":
 		base[key] = clean
 	else:
@@ -176,6 +180,7 @@ func set_def_row(id: StringName, row: Variant) -> void:
 	_def_src[sid] = row
 	_wall_cache.clear()
 	_aim_rows.clear()
+	_view_rows.clear()
 	var clean := {}
 	if row is Dictionary:
 		var scratch := ZeeAdsRules.new()
@@ -336,6 +341,18 @@ func aim_row_for(id: StringName) -> Array:
 	return out
 
 
+## What a frame of a view model reads for [param id], for gs-sim's [code]GSSimZeeView[/code]: `[numbers, strafe]` with the
+## numbers aim time (0 = the art's), sway and where a scope's picture starts, and [method strafe_for]. Kept until a value
+## changes: callers read it and must not change it.
+func view_row_for(id: StringName) -> Array:
+	var hit: Variant = _view_rows.get(id)
+	if hit != null:
+		return hit
+	var out := [PackedFloat64Array([aim_time_for(id, 0.0), sway_for(id), scope_fade_start_for(id)]), strafe_for(id)]
+	_view_rows[id] = out
+	return out
+
+
 ## This gun's strafe sway: tilt, yaw, aimed and response multipliers that its profile sets; a key left at -1 is absent, so the server's `mp_vm_strafe_*` value applies.
 func strafe_for(id: StringName) -> Dictionary:
 	var out := {}
@@ -387,6 +404,7 @@ func adopt_wire(text: String) -> bool:
 		return true
 	_wall_cache.clear()
 	_aim_rows.clear()
+	_view_rows.clear()
 	for key: String in PREDICTED:
 		base[key] = SPECS[key]["default"]
 	for id: String in weapons:
