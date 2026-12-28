@@ -65,6 +65,8 @@ const KIND_SPAWN := 3
 const KIND_BEAM := 4
 const KIND_THROW := 5
 
+static var _pull: Object = GSNativeHooks.make(&"GSSimWeaponPull", "a rig's weapon is not sent")
+
 
 ## The fields this adds, on top of [method GSWeaponNetSync.specs].
 static func specs() -> Array[Dictionary]:
@@ -157,29 +159,8 @@ static func estimated_bits() -> int:
 ##
 ## Call it on the authority, once per tick, after the arsenal has simulated.
 static func pull(rig: Object, target: Object) -> void:
-	if rig == null or target == null:
-		return
-
-	var arsenal: Variant = rig.get("arsenal")
-
-	if arsenal is GSWeaponArsenal:
-		GSWeaponNetSync.pull(arsenal, target)
-		target.set(&"net_reloading", (arsenal as GSWeaponArsenal).is_reloading())
-		target.set(&"net_switching", (arsenal as GSWeaponArsenal).is_switching())
-
-	target.set(&"net_fire_seq", int(rig.get("fire_seq")) % FIRE_SEQ_WRAP)
-	target.set(&"net_fire_kind", int(rig.get("fire_kind")))
-	target.set(&"net_charge", roundi(clampf(float(rig.get("charge_shown")), 0.0, 1.0) * CHARGE_MAX))
-
-	# Held states: only when the target declares them; a rig without them reads as nothing held.
-	if &"net_guard" in target:
-		target.set(&"net_guard", rig.get("guarding") == true)
-	if &"net_draw" in target:
-		var draw: Variant = rig.get("draw_shown")
-		target.set(&"net_draw", roundi(clampf(float(draw if draw != null else 0.0), 0.0, 1.0) * DRAW_MAX))
-	if &"net_swing_style" in target:
-		var style: Variant = rig.get("swing_style")
-		target.set(&"net_swing_style", clampi(int(style if style != null else 0), 0, (1 << SWING_STYLE_BITS) - 1))
+	if _pull != null:
+		_pull.call(&"rig", rig, target)  # perf-lint: allow dynamic_call one native call does the whole step
 
 
 # --- Receiving --------------------------------------------------------------
