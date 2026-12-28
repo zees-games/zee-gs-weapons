@@ -33,14 +33,14 @@ func run() -> void:
 	port.update(true, camera)
 	suite._check("a second update before that frame is drawn keeps it so", _mode(port) == SubViewport.UPDATE_ALWAYS)
 	# A headless run draws no frames, so the count of drawn frames is moved by hand.
-	port._fresh_from -= 1
+	port._drawn.fresh_from -= 1
 	port.update(true, camera)
 	suite._check("once drawn, it stops with whatever hides its picture", _mode(port) == SubViewport.UPDATE_WHEN_VISIBLE)
 	port.update(false, null)
 	var off := not port.is_active() and _mode(port) == SubViewport.UPDATE_DISABLED
 	port.update(true, camera)
 	suite._check("off and live again, its first frame is drawn too", off and _mode(port) == SubViewport.UPDATE_ALWAYS)
-	port._fresh_from -= 1
+	port._drawn.fresh_from -= 1
 	port.update(true, camera)
 	host.size = Vector2i(400, 250)
 	port.update(true, camera)
@@ -49,7 +49,7 @@ func run() -> void:
 	suite._check("and its anisotropic filtering", port._viewport.anisotropic_filtering_level == Viewport.ANISOTROPY_8X)
 	suite._check("and its anti-aliasing", port._viewport.msaa_3d == Viewport.MSAA_4X)
 	camera.position = Vector3(0.0, 0.0, 3.0)
-	port._follow()
+	port._drawn.follow()
 	suite._check("a camera moved after the update is followed before the frame is drawn",
 		port._camera.global_position.is_equal_approx(camera.get_global_transform_interpolated().origin))
 	ZeeViewOverlay.allowed = false
