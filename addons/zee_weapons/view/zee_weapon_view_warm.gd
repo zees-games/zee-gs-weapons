@@ -31,6 +31,9 @@ const PROGRESS_SCRIPT := "res://addons/gs_core/loading/gs_load_progress.gd"
 ## Its stage for this warm (GSLoadProgress.WEAPONS: "Preparing weapons").
 const PROGRESS_STAGE := &"weapons"
 
+## GameSpice Sim's `GSSimZeeWarm`: the start of a warm.
+static var _native_warm: RefCounted = GSNativeHooks.make(&"GSSimZeeWarm", "weapon views are not warmed")
+
 var _spare: ZeeViewModel = null
 var _arts: Array[ZeeWeaponArt] = []
 var _next: int = 0
@@ -117,8 +120,9 @@ static func warm_play(gate: Object, extra: Array = []) -> void:  # perf-lint: al
 
 
 ## True where a warm is worth the frames: it draws nothing headless, and an open gate has no cover.
+# native-twin: GSSimZeeWarm.wanted
 static func wanted(gate: Object) -> bool:
-	return gate != null and not GSPlatform.is_headless() and not bool(gate.call(&"is_open"))
+	return _native_warm != null and bool(_native_warm.call(&"wanted", gate, GSPlatform.is_headless()))  # perf-lint: allow dynamic_call optional native class
 
 
 ## The whole start once a game has built its camera: warms [param ids]' views under [param camera] on a spare copying
@@ -189,47 +193,12 @@ static func arts_for(ids: Array) -> Array[ZeeWeaponArt]:
 ## the loader's threads first (`GSLoadBudget.loader_threads_usable()`). [param slice_msec] is the per-frame budget while
 ## the cover is down. [param later] are built after the gate opens, without holding it (see [method start_split]).
 ## False when there is nothing to do; the node is then still the caller's to free.
+# native-twin: GSSimZeeWarm.begin
 func begin(gate: Object, camera: Camera3D, live: ZeeViewModel, arts: Array[ZeeWeaponArt], threaded: bool = true, slice_msec: int = SLICE_MSEC,
 		later: Array[ZeeWeaponArt] = []) -> bool:
-	if not wanted(gate) or camera == null or live == null or (arts.is_empty() and later.is_empty()):
+	if not wanted(gate) or camera == null or live == null:
 		return false
-	if not is_inside_tree():
-		camera.add_child(self)
-	_camera = camera
-	_arts = arts
-	_later = later
-	_attach(gate)
-	_slice_msec = maxi(1, slice_msec)
-	_spare = ZeeViewModel.new()
-	_spare.name = "WeaponViewWarm"
-	_spare.feel_rules = live.feel_rules
-	_spare.ads_rules = live.ads_rules
-	_spare.feel = live.feel
-	_spare.view_layer = live.view_layer
-	_spare.finish_materials = live.finish_materials
-	_spare.finish_metal = live.finish_metal
-	_spare.finish_metal_roughness = live.finish_metal_roughness
-	_spare.finish_polymer_roughness = live.finish_polymer_roughness
-	_spare.finish_wood_roughness = live.finish_wood_roughness
-	_spare.finish_lift = live.finish_lift
-	_spare.finish_grain = live.finish_grain
-	_spare.finish_grain_scale = live.finish_grain_scale
-	_spare.finish_detail = live.finish_detail
-	_spare.finish_detail_scale = live.finish_detail_scale
-	_spare.visible = false
-	camera.add_child(_spare)
-	_threaded = threaded
-	if threaded:
-		_request_models(_arts)
-	_began_msec = Time.get_ticks_msec()
-	if _arts.is_empty():
-		_to_play()
-	else:
-		_holding = true
-		gate.call(&"hold", HOLD, "Preparing weapons")
-		_report()
-	get_tree().process_frame.connect(_tick)
-	return true
+	return _native_warm.call(&"begin", self, gate, camera, live, arts, threaded, slice_msec, later)  # perf-lint: allow dynamic_call optional native class
 
 
 ## Skips a later build once [param live] has equipped that model itself.

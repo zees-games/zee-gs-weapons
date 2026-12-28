@@ -105,11 +105,9 @@ func _fly_shells_native(delta: float, life: float) -> void:
 
 ## Ages the marks, fades them and retires the ones past [constant MARK_LIFE]. A mark holds, then fades over its last
 ## quarter: one that fades from the start is gone before anybody looks at the wall.
-# native-twin: GSSimShotEffects.advance_marks
+# native-twin: GSSimShotEffects.retire_marks
 func _advance_marks(delta: float) -> void:
-	var done: int = _native_fx.call(&"advance_marks", delta, MARK_LIFE)  # perf-lint: allow dynamic_call GSSimShotEffects is made through ClassDB (optional library)
-	for i: int in done:
-		_pool.retire_fx(_marks.pop_front(), pool_effects, pool_max_idle)
+	_native_fx.call(&"retire_marks", delta, MARK_LIFE, _marks, _pool, pool_effects, pool_max_idle)  # perf-lint: allow dynamic_call GSSimShotEffects is made through ClassDB (optional library)
 
 
 ## Ages and draws the effects in gs-sim, which answers the indices in [member _live] that ended, ascending.

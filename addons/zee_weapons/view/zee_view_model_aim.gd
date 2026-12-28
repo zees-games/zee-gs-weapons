@@ -145,6 +145,7 @@ func _apply_aim(f: float) -> void:
 
 
 ## What the aim rules say of the gun in hand ([method ZeeAdsRules.view_row_for]), empty without any.
+# native-twin: GSSimZeeView.view_row_for
 func _view_rules() -> Array:
 	return [] if ads_rules == null or _art == null else ads_rules.view_row_for(_art.id)
 

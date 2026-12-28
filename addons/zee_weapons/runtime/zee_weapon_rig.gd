@@ -238,6 +238,7 @@ func would_idle(command: GSWeaponCommand) -> bool:
 ## [method simulate_tick]'s idle tick after [method would_idle] held, the arsenal's idle posture handed in as [param row]
 ## (gs-weapon's 9-float posture row) and its idle_still answer as [param still]: a native weapon takes it in one call
 ## (gs-weapon API 44, [code]idle_tick_row[/code]). Same result as the plain idle tick.
+# native-twin: GSSimRigTurn.idle_tick
 func simulate_idle_row(command: GSWeaponCommand, tick: int, row: PackedFloat64Array, still: bool) -> GSWeaponOutcome:
 	if _turn == null:
 		return GSWeaponOutcome.nothing("gs-sim is not loaded.")
