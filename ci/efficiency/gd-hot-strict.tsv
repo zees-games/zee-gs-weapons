@@ -11,7 +11,6 @@ addons/zee_weapons/art/zee_weapon_art.gd::magazine_transform::unported_gdscript	
 addons/zee_weapons/art/zee_weapon_art.gd::orientation::unported_gdscript	9
 addons/zee_weapons/art/zee_weapon_art.gd::view_transform::unported_gdscript	1
 addons/zee_weapons/art/zee_weapon_art.gd::with_overrides::unported_gdscript	33
-addons/zee_weapons/art/zee_weapon_art.gd::world_transform::unported_gdscript	1
 addons/zee_weapons/art/zee_weapon_art_table.gd::all::unported_gdscript	17
 addons/zee_weapons/art/zee_weapon_art_table.gd::named_reload_keys::unported_gdscript	6
 addons/zee_weapons/art/zee_weapon_art_table.gd::table::unported_gdscript	11
@@ -135,5 +134,3 @@ addons/zee_weapons/view/zee_weapon_sound.gd::bake::unported_gdscript	77
 addons/zee_weapons/view/zee_weapon_sound.gd::class_for::unported_gdscript	13
 addons/zee_weapons/view/zee_weapon_sound.gd::equip_stream::unported_gdscript	1
 addons/zee_weapons/view/zee_weapon_sound.gd::stream::unported_gdscript	8
-addons/zee_weapons/view/zee_world_model.gd::_meshes::unported_gdscript	6
-addons/zee_weapons/view/zee_world_wall_ray.gd::hit_distance::unported_gdscript	17

@@ -102,7 +102,7 @@ func _registered_part(view: ZeeViewModel) -> void:
 	var holder := Node3D.new()
 	add_child(holder)
 	var watched := preload("res://addons/zee_weapons/view/zee_watched_magazine.gd").new()
-	watched.update(holder, true, Vector3.ZERO, Transform3D(), art)
+	watched.update(holder, art)
 	_check("a watcher sees the registered magazine", holder.get_child_count() == 1 and holder.get_child(0).get_meta(&"part", &"") == &"own_magazine")
 	holder.free()
 	ZeeViewModel.register_reload_part(&"own_magazine", Callable())

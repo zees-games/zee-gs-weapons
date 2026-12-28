@@ -4,10 +4,6 @@ extends "res://examples/selftest/sections_reload.gd"
 
 
 func _wall_obstruction_maths() -> void:
-	_check("world model: no wall is no pull", ZeeWorldModel.wall_pull(INF, 0.8) == 0.0)
-	_check("world model: a wall past the gun is no pull", ZeeWorldModel.wall_pull(1.5, 0.8) == 0.0)
-	_check("world model: a wall inside the gun pulls it back by the overlap", is_equal_approx(ZeeWorldModel.wall_pull(1.0, 0.8), 0.29))
-	_check("world model: the pull is capped", ZeeWorldModel.wall_pull(0.0, 0.8, 0.45, 0.04, 0.3) == 0.3)
 	_check("the reach is the drawn distance over the drawn scale", is_equal_approx(ZeeWallSlam.reach_of(1.0, 2.0, 1.0), 0.5))
 
 
@@ -15,15 +11,15 @@ func _wall_obstruction_maths() -> void:
 func _slam_settle(slam: ZeeWallSlam, hit: PackedFloat64Array, speed: float, frames: int, to_muzzle := Vector3(0.0, 0.0, -1.0), lean := 1.0) -> float:
 	var peak := 0.0
 	for i in range(frames):
-		slam.unpack(ZeeWallSlam.spring.settle(slam.packed(), hit, Transform3D.IDENTITY, to_muzzle,
-			PackedFloat64Array([1.0, speed, 0.0, 1.0, 0.34, lean, 160.0, 20.0, 10.0, 1.0 / 60.0])))
+		slam.state = ZeeWallSlam.spring.settle(slam.state, hit, Transform3D.IDENTITY, to_muzzle,
+			PackedFloat64Array([1.0, speed, 0.0, 1.0, 0.34, lean, 160.0, 20.0, 10.0, 1.0 / 60.0]))
 		peak = maxf(peak, slam.amount)
 	return peak
 
 
 ## Where that spring holds a gun at rest, [param guard] being how far aiming or sprinting takes the push off.
 func _slam_carry(slam: ZeeWallSlam, guard := 0.0) -> Transform3D:
-	return ZeeWallSlam.spring.carry(slam.packed(), PackedFloat64Array([1.0, 1.0, 1.0, 0.6, guard, 1.0, 1.0]), Transform3D.IDENTITY, Vector3.ZERO)
+	return ZeeWallSlam.spring.carry(slam.state, PackedFloat64Array([1.0, 1.0, 1.0, 0.6, guard, 1.0, 1.0]), Transform3D.IDENTITY, Vector3.ZERO)
 
 
 func _wall_slam_response() -> void:
@@ -153,7 +149,6 @@ func _wall_slam() -> void:
 	await _wall_slam_person(view, surface)
 
 	_wall_obstruction_maths()
-	_world_wall_probe_cull(camera)
 
 	await _wall_slam_floor(view, camera, wall)
 
@@ -161,15 +156,6 @@ func _wall_slam() -> void:
 	camera.queue_free()
 	wall.queue_free()
 	_end()
-
-
-## The world model's wall probe runs only where its answer can be seen: near the camera and in its view.
-func _world_wall_probe_cull(camera: Camera3D) -> void:
-	_check("world model: a near hand in view is probed", ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, -5.0), 25.0, false))
-	_check("world model: a hand past the range is not", not ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, -40.0), 25.0, false))
-	_check("world model: range 0 probes at any distance", ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, -400.0), 0.0, false))
-	_check("world model: a hand behind the camera is not probed", not ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, 5.0), 25.0, false))
-	_check("world model: wall_probe_offscreen probes behind too", ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, 5.0), 25.0, true))
 
 
 ## A floor under a low eye (crouch, slide) is not an obstacle unless the view looks down at it.
@@ -207,16 +193,16 @@ func _near_plane() -> void:
 	for i in range(30):
 		view.advance(1.0 / 60.0)
 	var floor_m := camera.near + ZeeViewModel.NEAR_CLEAR
-	var rest: float = view._arms.nearest_hand_depth(camera.global_transform)
+	var rest: float = view._wall_view.hand_depth(view)
 	_check("hands at rest are clear of the near plane (%.3f m past it)" % (rest - camera.near), rest >= floor_m)
 	view._animated.global_position += camera.global_basis.z * (rest - camera.near + 0.04)
-	var pressed: float = view._arms.nearest_hand_depth(camera.global_transform)
+	var pressed: float = view._wall_view.hand_depth(view)
 	_check("a hand pressed to the lens is through it (%.3f m)" % pressed, pressed < camera.near)
-	view._keep_off_near_plane()
-	var after: float = view._arms.nearest_hand_depth(camera.global_transform)
+	view._wall_view.keep_hands_clear(view)
+	var after: float = view._wall_view.hand_depth(view)
 	_check("it is slid back past the near plane and margin (%.3f m)" % after, after >= floor_m - 0.0001)
 	var again := view._animated.global_position
-	view._keep_off_near_plane()
+	view._wall_view.keep_hands_clear(view)
 	_check("and a model already clear is left where it is", view._animated.global_position.is_equal_approx(again))
 	_end()
 

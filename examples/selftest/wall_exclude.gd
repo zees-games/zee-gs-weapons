@@ -4,7 +4,6 @@ extends RefCounted
 ## (a query's `exclude` getter returns a copy, so appending to it changes nothing). Reports through `_begin`/`_check`/`_end`.
 
 const MASK := 1
-const WallRay := preload("res://addons/zee_weapons/view/zee_world_wall_ray.gd")
 
 var suite: Node
 var _bodies: Array[CollisionObject3D] = []
@@ -46,8 +45,6 @@ func run() -> void:
 	suite.add_child(room)
 	await _slam_probes(room)
 	_clear()
-	await _world_ray(room)
-	_clear()
 	room.queue_free()
 	suite._end()
 
@@ -74,35 +71,3 @@ func _slam_probes(room: Node3D) -> void:
 	var after: PackedFloat64Array = prober.probe(space, Transform3D.IDENTITY, 1.2, MASK, true, none, ahead, row, 0.1, true)
 	suite._check("a skipped character does not leak into the caller's list or the next probe",
 			none.is_empty() and is_equal_approx(after[0], hit[0]))
-
-
-## [ZeeWorldModel]'s wall ray starts WALL_ARM behind the hand: through the carrier's own body (excluded), and past a
-## teammate, to the wall. The hand is at the origin facing -z, so the ray starts at z = WALL_ARM.
-func _world_ray(room: Node3D) -> void:
-	var ray := WallRay.new()
-	var arm: float = ZeeWorldModel.WALL_ARM
-	var forward := Vector3(0.0, 0.0, -1.0)
-	var carrier := _slab(room, StaticBody3D.new(), arm * 0.5)
-	await _settle()
-	var world := room.get_world_3d()
-	var own := ray.hit_distance(world, forward, Vector3.ZERO, 1.0, MASK, carrier.get_rid())
-	suite._check("the held gun's wall ray passes through its carrier's own body (%.3f)" % own, own < 0.0)
-	var mate := _slab(room, CharacterBody3D.new(), -0.3)
-	var wall := _slab(room, StaticBody3D.new(), -0.7)
-	await _settle()
-	var face := arm + 0.65
-	var past := ray.hit_distance(world, forward, Vector3.ZERO, 1.0, MASK, carrier.get_rid())
-	suite._check("the held gun's wall ray steps over a teammate to the wall behind (%.3f m)" % past, absf(past - face) < 0.02)
-	var again := ray.hit_distance(world, forward, Vector3.ZERO, 1.0, MASK, carrier.get_rid())
-	suite._check("and does so again on the next probe (%.3f m)" % again, absf(again - face) < 0.02)
-	var unheld := ray.hit_distance(world, forward, Vector3.ZERO, 1.0, MASK, RID())
-	suite._check("a probe with no carrier stops on the body behind the hand (%.3f m)" % unheld, absf(unheld - (arm * 0.5 - 0.05)) < 0.02)
-	_bodies.erase(mate)
-	mate.get_parent().remove_child(mate)
-	mate.free()
-	await _settle()
-	var lone := ray.hit_distance(world, forward, Vector3.ZERO, 1.0, MASK, carrier.get_rid())
-	suite._check("the next probe starts again from the carrier alone (%.3f m)" % lone, absf(lone - face) < 0.02)
-	_bodies.erase(wall)
-	wall.get_parent().remove_child(wall)
-	wall.free()

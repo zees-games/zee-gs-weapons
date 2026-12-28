@@ -312,6 +312,7 @@ func wall_for(id: StringName) -> Dictionary:
 	var out := {}
 	for i in WALL_KEYS.size():
 		out[WALL_KEYS[i]] = float(value_for(id, WALL_NAMES[i]))
+	out["view_scale"] = view_scale_for(id)
 	out.make_read_only()
 	_wall_cache[sid] = out
 	return out
