@@ -275,7 +275,7 @@ func wall_barrel(origin: Vector3, direction: Vector3, art: ZeeWeaponArt, speed: 
 
 
 ## Whether [method simulate_tick] with this command and no context takes the idle path, so a host can hand the
-## posture in as a row ([method simulate_idle_row]) or join a batch ([method idle_batch]) instead of building one.
+## posture in as a row ([method simulate_idle_row]) instead of building one; gs-sim's GSSimRigIdle.run takes a whole server's rigs that way.
 func would_idle(command: GSWeaponCommand) -> bool:
 	return _ready_for_use and arsenal != null and arsenal.is_idle_for(command, _previous_command)
 
@@ -288,25 +288,12 @@ func simulate_idle_row(command: GSWeaponCommand, tick: int, row: PackedFloat64Ar
 	return _idle_tick(command, tick, row, still)
 
 
-const _WeaponApi := preload("res://addons/gs_weapon/gs_weapon_api.gd")
-## Whether this gs-weapon has [method GSWeaponArsenal.idle_tick_row] (API 44); named through call(), so this parses on older ones.
-const _ROW_LEVEL := 44
-static var _row_arsenal: bool = _WeaponApi.LEVEL >= _ROW_LEVEL
-## Whether this gs-weapon has [method GSWeaponArsenal.idle_batch_add] (API 57); named through call(), so this parses on older ones.
-const _BATCH_LEVEL := 57
-static var _batch_arsenal: bool = _WeaponApi.LEVEL >= _BATCH_LEVEL
-
-
 ## What [method simulate_tick] does when [method GSWeaponArsenal.is_idle_for] holds: with no button
 ## down there is no aim, bash or use, so only the bookkeeping that every tick does is left. A non-empty
 ## [param row] is the idle posture as [method simulate_idle_row] takes it.
 func _idle_tick(command: GSWeaponCommand, tick: int, row := PackedFloat64Array(), still := false) -> GSWeaponOutcome:
 	_idle_before(tick)
-	var outcome: GSWeaponOutcome
-	if _row_arsenal and not row.is_empty():
-		outcome = arsenal.call(&"idle_tick_row", row, still)
-	else:
-		outcome = arsenal.idle_tick()
+	var outcome := arsenal.idle_tick() if row.is_empty() else arsenal.idle_tick_row(row, still)
 	_idle_after(command, tick)
 	return outcome
 
@@ -331,26 +318,6 @@ func _idle_after(command: GSWeaponCommand, tick: int) -> void:
 	# The previous command is only read for its buttons and slot; copy it only when they differ.
 	if _previous_command == null or _previous_command.buttons != 0 or _previous_command.slot != command.slot:
 		_keep_previous(command)
-
-
-## [method simulate_idle_row] on a server joined to gs-sim's [code]GSSimWeaponIdleBatch[/code] (gs-weapon API 57): appends
-## the entry for posture row [param k] to [param entries], or returns null (nothing done) and the host takes the row lane.
-## The host runs the batch before anything reads the weapon, and calls [method idle_batch_declined] for each decline.
-func idle_batch(command: GSWeaponCommand, tick: int, entries: Array, k: int) -> GSWeaponOutcome:
-	if not _batch_arsenal or role != Role.SERVER:
-		return null
-	var outcome: GSWeaponOutcome = arsenal.call(&"idle_batch_add", entries, k)
-	if outcome == null:
-		return null
-	_last_tick = tick
-	_idle_before(tick)
-	_idle_after(command, tick)
-	return outcome
-
-
-## The script step for an entry [method idle_batch] joined and the batch declined (a decline changed nothing).
-func idle_batch_declined() -> void:
-	arsenal.idle_tick()
 
 
 ## The arsenal's tick with the spread scaled while the command holds the aim button. The scale

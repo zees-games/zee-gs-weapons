@@ -1,13 +1,13 @@
 extends RefCounted
 
 ## The suite's idle-lane section: a server rig's idle tick taken three ways, [method ZeeWeaponRig.simulate_tick] with no
-## context, [method ZeeWeaponRig.simulate_idle_row] with the posture as a row, and [method ZeeWeaponRig.idle_batch] joined
-## to gs-sim's `GSSimWeaponIdleBatch` (the row lane where the library is missing), on one seeded stream of commands and
+## context, [method ZeeWeaponRig.simulate_idle_row] with the posture as a row, and gs-sim's
+## `GSSimRigIdle.run` over the rig (the row lane where the library is missing), on one seeded stream of commands and
 ## postures: the three must agree to the bit. Reports through `_begin`/`_check`/`_end`.
 
 const CHECKS := 4
 const ROW := 10
-const BATCH := &"GSSimWeaponIdleBatch"
+const BATCH := &"GSSimRigIdle"
 
 
 ## A carrier that answers `component` and `motion` the way gs-weapon's player bridge asks, with a posture set per tick.
@@ -97,7 +97,6 @@ func run() -> void:
 	rows.resize(ROW)
 	var one := PackedFloat64Array()
 	one.resize(ROW - 1)
-	var entries: Array = []
 	var row_same := true
 	var batch_same := true
 	var idle := 0
@@ -127,13 +126,13 @@ func run() -> void:
 			by_row = row_rig.simulate_tick(command.duplicate_command(), tick)
 
 		if batch_rig.would_idle(command):
-			entries.clear()
-			by_batch = batch_rig.idle_batch(command.duplicate_command(), tick, entries, 0) if native != null else null
+			_fill(rows, 0, p, tick, still)
+			by_batch = null
+			if native != null:
+				var outs: Array = native.call(&"run", [batch_rig], [command.duplicate_command()], PackedInt64Array([tick]), PackedByteArray([0]), rows, ROW, GSWeaponBehaviour.idle_gate != 0)  # perf-lint: allow dynamic_call a native class reached by name, in a suite
+				by_batch = outs[0]
 			if by_batch != null:
 				joined += 1
-				var declined: PackedInt32Array = native.call(&"run", entries, rows, ROW)  # perf-lint: allow dynamic_call a native class reached by name, in a suite
-				if not declined.is_empty():
-					batch_rig.idle_batch_declined()
 			else:
 				by_batch = batch_rig.simulate_idle_row(command.duplicate_command(), tick, one, still)
 		else:
