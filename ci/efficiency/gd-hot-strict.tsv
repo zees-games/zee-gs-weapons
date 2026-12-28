@@ -69,9 +69,6 @@ addons/zee_weapons/runtime/zee_weapon_rig_state.gd::_ease_class_aim::unported_gd
 addons/zee_weapons/runtime/zee_weapon_rig_state.gd::_keep_previous::unported_gdscript	3
 addons/zee_weapons/runtime/zee_weapons_statics.gd::release::unported_gdscript	32
 addons/zee_weapons/view/zee_attachment_bake.gd::_pose::unported_gdscript	6
-addons/zee_weapons/view/zee_hands_frame.gd::keep_distance::unported_gdscript	1
-addons/zee_weapons/view/zee_hands_frame.gd::life_scale::unported_gdscript	7
-addons/zee_weapons/view/zee_hands_frame.gd::place::unported_gdscript	2
 addons/zee_weapons/view/zee_held_figure.gd::_built::unported_gdscript	1
 addons/zee_weapons/view/zee_reload_sequence.gd::_add::unported_gdscript	5
 addons/zee_weapons/view/zee_reload_sequence.gd::_magazine::unported_gdscript	25

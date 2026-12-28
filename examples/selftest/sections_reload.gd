@@ -148,7 +148,7 @@ func _reload_data(view: ZeeViewModel, gl: ZeeWeaponArt) -> void:
 	var seat: Vector3 = view._support_hand_at(0.58)
 	var well: Vector3 = view._well
 	_check("the generic reload's hand fetches below the well, seats under it and returns (%s, %s)" % [away - well, seat - well],
-		view._has_well and away.y < well.y - 0.15 and seat.distance_to(well + Vector3.DOWN * view.GENERIC_GRAB) < 0.01
+		view._has_well and away.y < well.y - 0.15 and seat.distance_to(well + Vector3.DOWN * 0.035) < 0.01
 		and view._support_hand_at(0.9) == view._fore_at)
 	view.feel_rules.reload_detail = 1.0
 

@@ -294,7 +294,7 @@ func _reach_for(art: ZeeWeaponArt) -> void:
 	_grip_at = to_aim * grip
 	_fore_at = to_aim * fore
 	# After the fore-end: the keys start and end on it.
-	_feed_keys = _build_feed_keys(art) if _feeds else []
+	_feed_keys = _build_feed_keys(art) if _feeds else PackedFloat64Array()
 	_grip_axis = (to_aim.basis * grip_axis).normalized()
 	_fore_axis = (to_aim.basis * fore_axis).normalized()
 	if _weapon == null:
@@ -483,6 +483,7 @@ func on_reload_begin(left: int, magazine: int, start_share: float = 0.0) -> void
 	var props := ReloadProps.new()
 	props.name = "ReloadProps"
 	props.on_top = _set_on_top
+	props.seq = seq
 	_holder.add_child(props)
 	_props = props
 
@@ -527,17 +528,9 @@ func _default_reload_keys() -> Array:
 
 
 func _animate_sequence(f: float) -> void:
-	var out: bool = _seq.own_magazine_out(f)
-	var own := _own_magazine()
-	if _magazine != null:
-		# The seated magazine is the gun's own where it has one; the props draw the one in hand.
-		_magazine.visible = not _art.magazine_loose and not out and own == null
-		_magazine.transform = _art.magazine_transform()
-	if own != null:
-		own.visible = not out
-	if _props != null:
-		var scale := maxf(_holder.transform.basis.get_scale().x, 0.0001)
-		_props.show_at(_seq, f if f > 0.0 and f < 1.0 else -1.0, _holder.transform.affine_inverse(), float(_seq.prop_scale) / scale)
+	var reload := _seq.native_sequence()
+	if reload != null:
+		reload.show_plain(self, f)  # perf-lint: allow dynamic_call optional native class, one call per frame
 
 
 ## A charged weapon's draw, 0 to 1.

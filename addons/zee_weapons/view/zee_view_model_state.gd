@@ -67,7 +67,7 @@ var _entry := Vector3.ZERO
 var _bolted := false
 var _bolt := Vector3.ZERO
 var _bolt_back := Vector3.ZERO
-var _feed_keys: Array = []
+var _feed_keys := PackedFloat64Array()
 
 ## The share of a reload the rounds are fed in, and where in each round's share the hand has it
 ## at the start of its push and home. Matched by the fed weapons' keys (ZeeWeaponPose
