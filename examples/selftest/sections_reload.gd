@@ -102,7 +102,7 @@ func _registered_part(view: ZeeViewModel) -> void:
 	var holder := Node3D.new()
 	add_child(holder)
 	var watched := preload("res://addons/zee_weapons/view/zee_watched_magazine.gd").new()
-	watched.update(holder, true, Vector3.ZERO, Transform3D(), art)
+	watched.update(holder, art)
 	_check("a watcher sees the registered magazine", holder.get_child_count() == 1 and holder.get_child(0).get_meta(&"part", &"") == &"own_magazine")
 	holder.free()
 	ZeeViewModel.register_reload_part(&"own_magazine", Callable())
@@ -148,7 +148,7 @@ func _reload_data(view: ZeeViewModel, gl: ZeeWeaponArt) -> void:
 	var seat: Vector3 = view._support_hand_at(0.58)
 	var well: Vector3 = view._well
 	_check("the generic reload's hand fetches below the well, seats under it and returns (%s, %s)" % [away - well, seat - well],
-		view._has_well and away.y < well.y - 0.15 and seat.distance_to(well + Vector3.DOWN * view.GENERIC_GRAB) < 0.01
+		view._has_well and away.y < well.y - 0.15 and seat.distance_to(well + Vector3.DOWN * 0.035) < 0.01
 		and view._support_hand_at(0.9) == view._fore_at)
 	view.feel_rules.reload_detail = 1.0
 

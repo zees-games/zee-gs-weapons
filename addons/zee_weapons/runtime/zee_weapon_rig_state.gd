@@ -107,8 +107,8 @@ var _bash_ready_tick: int = 0
 var _reload_started: int = -1
 var _reload_ticks: int = 0
 
-## The current weapon's magazine last tick of a per-round reload, to hear each shell go in; -1 otherwise.
-var _rounds_seen: int = -1
+## What this rig last told its models; one per rig.
+var _picture: RefCounted = GSNativeHooks.make(&"GSSimRigPicture", "weapon models do not follow the rig")
 
 ## False until the first presentation tick, so the weapon a carrier spawns with is not an "equip".
 var _fx_origin_known: bool = false
@@ -147,13 +147,3 @@ func _keep_previous(command: GSWeaponCommand) -> void:
 	if _previous_command == null:
 		_previous_command = GSWeaponCommand.new()
 	_previous_command.copy_from(command)
-
-
-## The class's aim factors and hip spread (gs-weapon switches both the instant the aim bit is set) follow the sights' ramp.
-static func _ease_class_aim(b: GSWeaponBallistics, def: GSWeaponDef, ramp: float) -> void:
-	var klass := GSWeaponAccuracyClass.resolve(b.accuracy_class, def.tags, def.id)
-	var factor := lerpf(1.0, b.accuracy("spread_aim", klass), ramp)
-	b.spread_aim = factor
-	# The factor scales the whole cone, so divide it out of the hip term to leave hip * (1 - ramp).
-	b.spread += b.accuracy("spread_hip", klass) * (1.0 - ramp) / maxf(factor, 0.001)
-	b.recoil_aim = lerpf(1.0, b.accuracy("recoil_aim", klass), ramp)

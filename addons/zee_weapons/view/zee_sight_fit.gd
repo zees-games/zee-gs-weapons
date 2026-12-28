@@ -16,7 +16,6 @@ const JOB_ARG := "--cl_sight_job="
 ## The front sight's glow: a small dot on the post's tip, its size in degrees from the ADS rule `sight_dot`, shown as the aim arrives.
 const DOT_COLOR := Color(0.75, 1.0, 0.35)
 const DOT_NAME := "SightDot"
-const DOT_FADE_FROM := 0.6
 const RED_DOT_NAME := "RedDot"
 const RETICLE_NAME := "Reticle"
 ## The red dot's lens: a faint tint, and the thin rim round it as a share of the window's radius.
@@ -296,19 +295,6 @@ static func _flat(color: Color, see_through: bool) -> StandardMaterial3D:
 	return material
 
 
-## Keeps a red dot under [param sight] on its axis as seen from [param eye] (holder space), as a collimated sight does,
-## and hides it once that leaves the window; 0 brightness hides it for good.
-static func track(sight: Node3D, eye: Vector3) -> void:
-	var red := red_of(sight)
-	if red == null:
-		return
-	var dot := red.get_node(RETICLE_NAME) as Node3D
-	var local := red.transform.affine_inverse() * eye
-	# In the root's frame the axis is +Y and the window is the plane y = 0: the dot is the eye's foot on it.
-	dot.position = Vector3(local.x, 0.0, local.z)
-	dot.visible = float(dot.get_meta(&"glow", 0.0)) > 0.0 and Vector2(local.x, local.z).length() < float(red.get_meta(&"window", 0.0))
-
-
 ## The red-dot root [param sight] is or holds, else null. By its meta, not its name: added beside the last gun's
 ## (queue_free'd, still in the tree) it is renamed.
 static func red_of(sight: Node3D) -> Node3D:
@@ -318,16 +304,6 @@ static func red_of(sight: Node3D) -> Node3D:
 		if child is Node3D and child.has_meta(&"window"):
 			return child
 	return null
-
-
-## Shows the dot under [param sight] by the aim fraction [param f]: none at the hip, full at the eye.
-static func fade(sight: Node3D, f: float) -> void:
-	var dot := sight.get_node_or_null(DOT_NAME) as MeshInstance3D
-	if dot == null:
-		return
-	var alpha := clampf((f - DOT_FADE_FROM) / (1.0 - DOT_FADE_FROM), 0.0, 1.0)
-	dot.visible = alpha > 0.0
-	(dot.material_override as StandardMaterial3D).albedo_color.a = alpha
 
 
 ## Sharpens a view material's textures at a grazing angle (a sight's top seen edge-on), keeping its filter's kind.

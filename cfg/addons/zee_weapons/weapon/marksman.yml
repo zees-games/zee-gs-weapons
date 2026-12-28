@@ -61,6 +61,7 @@ extra:
     recoil_seed: 0
     recoil_aim: -1.0
     recoil_crouch: -1.0
+    recoil_braced: 1.0
     recoil_move: -1.0
     recoil_camera: -1.0
     muzzle_velocity: 900.0
@@ -71,6 +72,8 @@ extra:
     penetration: 0.8
     ricochet_chance: 0.0
     tracer_interval: 3
+    tracer_width: 0.0
+    tracer_length: 0.0
     bullet_mass: 0.0095
     splash_radius: 0.0
     splash_damage: 0.0

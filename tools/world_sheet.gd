@@ -129,12 +129,12 @@ func _run(id: StringName, prefix: String) -> void:
 
 	_model = ZeeWorldModel.new()
 	_model.effects = false
+	_model.ticking = false
 	if not _model.attach_to(_figure):
 		printerr("world_sheet: the person has no hand")
 		get_tree().quit(1)
 		return
 	var _equipped := _model.equip(art)
-	_model.set_process(false)
 
 	# A second for the art to load and the idle to settle.
 	for i in range(30):

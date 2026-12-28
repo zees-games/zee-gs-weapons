@@ -182,16 +182,8 @@ static func _mark_mat() -> StandardMaterial3D:
 	return _mark_material
 
 
-## A width that stays about the same on screen at any distance.
-## Fixed widths vanish: a tracer is seen end-on, and [param per_metre] 0.004 keeps it a few pixels wide.
-func _screen_width(at: Vector3, per_metre: float) -> float:
-	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
-	var distance := camera.global_position.distance_to(at) if camera != null else 4.0
-	return clampf(distance * per_metre, 0.004, 0.25)
-
-
 ## How much larger an impact is drawn for being far away: 1 within six metres, rising to
-## 4 at twenty-four. The same reason as [method _screen_width], held to a gentler curve,
+## 4 at twenty-four. A tracer is held to a width on screen for the same reason; this is a gentler curve,
 ## because a spark the size of a door at range reads as an explosion.
 func _distance_scale(at: Vector3) -> float:
 	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null

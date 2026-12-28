@@ -294,7 +294,7 @@ func _reach_for(art: ZeeWeaponArt) -> void:
 	_grip_at = to_aim * grip
 	_fore_at = to_aim * fore
 	# After the fore-end: the keys start and end on it.
-	_feed_keys = _build_feed_keys(art) if _feeds else []
+	_feed_keys = _build_feed_keys(art) if _feeds else PackedFloat64Array()
 	_grip_axis = (to_aim.basis * grip_axis).normalized()
 	_fore_axis = (to_aim.basis * fore_axis).normalized()
 	if _weapon == null:
@@ -457,16 +457,6 @@ func on_reload(fraction: float) -> void:
 	_animate_magazine(_reload_fraction)
 
 
-## One frame of a cut reload's way home ([method on_reload]).
-func _advance_release(delta: float) -> void:
-	if _release <= 0.0:
-		return
-	_release = maxf(0.0, _release - delta / reload_release_seconds) if reload_release_seconds > 0.0 else 0.0
-	_pose.set_reload_release(_release_at, _ease(_release))
-	if _release <= 0.0 and _reload_fraction <= 0.0 and _seq != null and _seq_ran:
-		_end_sequence()
-
-
 static var _parts_warmed := false
 var _seq_ran := false
 var _props: ReloadProps = null
@@ -493,6 +483,7 @@ func on_reload_begin(left: int, magazine: int, start_share: float = 0.0) -> void
 	var props := ReloadProps.new()
 	props.name = "ReloadProps"
 	props.on_top = _set_on_top
+	props.seq = seq
 	_holder.add_child(props)
 	_props = props
 
@@ -537,17 +528,9 @@ func _default_reload_keys() -> Array:
 
 
 func _animate_sequence(f: float) -> void:
-	var out: bool = _seq.own_magazine_out(f)
-	var own := _own_magazine()
-	if _magazine != null:
-		# The seated magazine is the gun's own where it has one; the props draw the one in hand.
-		_magazine.visible = not _art.magazine_loose and not out and own == null
-		_magazine.transform = _art.magazine_transform()
-	if own != null:
-		own.visible = not out
-	if _props != null:
-		var scale := maxf(_holder.transform.basis.get_scale().x, 0.0001)
-		_props.show_at(_seq, f if f > 0.0 and f < 1.0 else -1.0, _holder.transform.affine_inverse(), float(_seq.prop_scale) / scale)
+	var reload := _seq.native_sequence()
+	if reload != null:
+		reload.show_plain(self, f)  # perf-lint: allow dynamic_call optional native class, one call per frame
 
 
 ## A charged weapon's draw, 0 to 1.
@@ -605,12 +588,11 @@ func advance(delta: float) -> void:
 	if _belt != null:
 		_belt.advance(delta)
 
-	_strafe_now = _strafe_speed(delta)
-	_advance_release(delta)
-	_pose.advance(delta, _look_delta(), _speed, _on_floor, _crouched, _strafe_now)
-	_sprint = move_toward(_sprint, 1.0 if _sprinting and sprint_pose else 0.0, delta / SPRINT_SECONDS)
-	# The sights win over the sprint carry: both at once turns a raised gun across the view and swings its stock into the eye.
-	_pose.set_sprint(_ease(_sprint) * (1.0 - aim_fraction()))
+	if _view == null:
+		return
+	# How the gun was carried: the look's turn in x and y, the sideways speed in z.
+	var carried: Vector3 = _view.begin(self, delta)  # perf-lint: allow dynamic_call optional native class, one call per frame
+	_pose.advance(delta, Vector2(carried.x, carried.y), _speed, _on_floor, _crouched, carried.z)
 	_advance_aim(delta)
 	_animated.transform = _pose.offset()
 	_advance_wall(delta)
@@ -620,15 +602,8 @@ func advance(delta: float) -> void:
 	# hand out a grip at the unscaled size (the selftest's first frame after equip did).
 	_apply_hands_lens()
 	_place_hands()
-	if _sight != null:
-		SightFit.track(_sight, (transform * _animated.transform * _aim_node.transform * _holder.transform).affine_inverse() * Vector3.ZERO)
-	# Through a scope the weapon is not drawn: the scope is the view. The built arms go with Animated;
-	# a game's own arms (arms_ref) may live anywhere, so they are hidden by name too. In the lens view too:
-	# the view model draws over the HUD, so a gun kept there covers the glass.
-	var scoped := is_scoped() or scope_picture_up()
-	_animated.visible = not scoped
-	if _arms != null:
-		_arms.visible = not (scoped or arms_hidden_by_scope())
+	# Through a scope neither the gun nor the arms are drawn, not in the lens view either: the scope is the view.
+	_view.finish(self, has_scope(), scope_arms_hide_at(), _view_rules())  # perf-lint: allow dynamic_call optional native class, one call per frame
 
 
 ## The scale that draws the hands at [member hands_fov]. See there.

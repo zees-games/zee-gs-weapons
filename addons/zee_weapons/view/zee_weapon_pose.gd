@@ -2,7 +2,7 @@ class_name ZeeWeaponPose
 extends "zee_weapon_pose_keys.gd"
 
 ## Where a first-person weapon sits this frame: sway, bob, recoil, deploy, reload and charge, as one transform.
-## Pure arithmetic with no Node, viewport or clock, so a headless suite can assert it settles, never makes a NaN and returns to where it started.
+## The arithmetic is GameSpice Sim's `GSSimZeePose` ([member _motion]); this holds the settings and postures it reads. No Node, viewport or clock, so a headless suite can assert it settles, never makes a NaN and returns to where it started.
 ## Not part of the netcode contract: it runs on render frames and never writes to anything the simulation reads.
 
 ## How the springs behave: [ZeeWeaponPoseTunables], kept under this name for the scripts that read it here.
@@ -58,8 +58,11 @@ static func sample_keys(keys: Array, t: float) -> Array:
 
 var tunables := Tunables.new()
 
-## The look-over in progress (gs-weapon's shared state); its keys and timing are the tunables'.
-var _inspect := Tunables.Inspect.new()
+## GameSpice Sim's `GSSimZeePose`: the sway, bob, springs and motions, and every frame's arithmetic. It reads this object's settings and postures by name.
+## Null without the library: the weapon then stays at rest.
+var _motion: RefCounted = GSNativeHooks.make(
+	&"GSSimZeePose", "the first-person weapon does not sway, kick, reload or draw"
+)
 
 ## Multiplies sway and bob, and slows the recoil spring. A heavy weapon moves more and
 ## settles more slowly.
@@ -88,35 +91,6 @@ var pivot := Vector3.ZERO
 
 # --- State ------------------------------------------------------------------
 
-## Sway, in metres, x right and y up. Lags the look direction.
-var _sway := Vector2.ZERO
-
-## Roll from turning, in degrees.
-var _roll: float = 0.0
-
-## Distance travelled, in metres. Drives the bob phase.
-var _bob_distance: float = 0.0
-var _breath_time: float = 0.0
-
-## Smoothed sideways speed over [member Tunables.strafe_reference], -1 (left) to 1 (right).
-var _strafe: float = 0.0
-
-## Smoothed bob amplitude, 0 to 1.
-var _bob_amount: float = 0.0
-
-## Recoil offset in metres (z back) and its velocity.
-var _kick: float = 0.0
-var _kick_velocity: float = 0.0
-
-## Recoil rotation in degrees (x pitch, y yaw, z roll) and its velocity.
-var _kick_rotation := Vector3.ZERO
-var _kick_rotation_velocity := Vector3.ZERO
-## The drawn-only top-up to a small shot (see [member Tunables.kick_min]): pitch and push back.
-var _extra_pitch: float = 0.0
-var _extra_pitch_velocity: float = 0.0
-var _extra_back: float = 0.0
-var _extra_back_velocity: float = 0.0
-
 ## Which way the next sideways kick goes. Presentation only, so a plain generator.
 var _rng := RandomNumberGenerator.new()
 
@@ -133,14 +107,6 @@ var _release: float = 0.0
 
 ## 0 to 1, a charged weapon's draw.
 var _charge: float = 0.0
-
-## Metres of landing dip left to recover.
-var _landing: float = 0.0
-
-## The swing or throw playing: its keys, and how far through it is (1 or more is finished).
-var _action_keys: Array = []
-var _action: float = 1.0
-var _action_seconds: float = 0.36
 
 ## How far into aiming down the weapon, 0 at the hip to 1 at full aim. See [method set_aim].
 var _aim: float = 0.0
@@ -194,53 +160,32 @@ func advance(
 	crouched: bool = false,
 	strafe: float = 0.0
 ) -> void:
-	if not is_finite(delta) or delta <= 0.0:
-		return
-
-	# Capped rather than trusted: a frame after a level load can be a whole second long,
-	# and an exponential smoothing step with a one-second delta overshoots past its
-	# target and comes back, which reads as the weapon snapping.
-	var step := minf(delta, 0.1)
-	_breath_time = fposmod(_breath_time + step, 1000.0)
-
-	_advance_sway(step, look_delta)
-	_advance_strafe(step, strafe if on_floor else 0.0)
-	_advance_bob(step, speed, on_floor, crouched)
-	_advance_kick(step)
-	_advance_landing(step)
-	if _action < 1.0:
-		_action = minf(1.0, _action + step / maxf(0.05, _action_seconds))
-	_inspect.seconds = tunables.inspect_seconds
-	_inspect.cancel_seconds = tunables.inspect_cancel_seconds
-	_inspect.advance(step, _at_rest_for_inspect())
+	if _motion != null:
+		_motion.advance(self, delta, look_delta, speed, on_floor, crouched, strafe)  # perf-lint: allow dynamic_call optional native class, one call a frame
 
 
 ## Looks the weapon over (the inspect keys). False when it is not resting in the hand: mid-switch,
 ## reloading, aiming, sprinting, swinging, or already inspecting.
 func inspect() -> bool:
-	if tunables.inspect_keys.size() < 2:
+	if _motion == null or tunables.inspect_keys.size() < 2:
 		return false
-	_inspect.seconds = tunables.inspect_seconds
-	return _inspect.start(_at_rest_for_inspect())
+	return _motion.start_inspect(self)  # perf-lint: allow dynamic_call optional native class, on a key press
 
 
 ## Eases a playing inspect back into the hand. A shot, an aim, a reload, a sprint, a swing or a switch call it.
 func cancel_inspect() -> void:
-	_inspect.cancel()
+	if _motion != null:
+		_motion.cancel_inspect()  # perf-lint: allow dynamic_call optional native class, on an event
 
 
 ## Whether an inspect is playing (not cancelled and not finished).
 func inspecting() -> bool:
-	return _inspect.playing()
+	return _motion != null and _motion.inspecting()  # perf-lint: allow dynamic_call optional native class, a getter
 
 
 ## How far through the inspect, 0 to 1; 1 when none is playing or easing out.
 func inspect_fraction() -> float:
-	return _inspect.fraction()
-
-
-func _at_rest_for_inspect() -> bool:
-	return _deploy >= 1.0 and _reload <= 0.0 and _aim <= 0.0 and _sprint <= 0.05 and _action >= 1.0
+	return _motion.inspect_fraction() if _motion != null else 1.0  # perf-lint: allow dynamic_call optional native class, a getter
 
 
 ## Adds recoil. [param recoil] is the pitch and yaw in degrees a behaviour asked for.
@@ -260,56 +205,28 @@ func _at_rest_for_inspect() -> bool:
 ## and a held trigger walked it steadily off to one side.
 ## With [param signed_yaw] (the outcome's `recoil_signed`, from gs-weapon's recoil rules) the sign of [code]recoil.y[/code] is the side, so the view agrees with the server's bullet.
 func punch(recoil: Vector2, signed_yaw: bool = false) -> void:
-	if not is_finite(recoil.x) or not is_finite(recoil.y):
+	if _motion == null or not is_finite(recoil.x) or not is_finite(recoil.y):
 		return
-
-	cancel_inspect()
-	var scale := maxf(0.0, feel)
-	var climb := kick_degrees(recoil.x) * scale
-	var side := _compress(absf(recoil.y)) * tunables.kick_yaw * scale
-	if signed_yaw:
-		side *= -1.0 if recoil.y < 0.0 else 1.0
-	else:
-		side *= -1.0 if _rng.randf() < 0.5 else 1.0
-
-	var omega := _omega()
-	var to_velocity := omega * exp(1.0)
-
-	_kick_rotation_velocity += Vector3(
-		climb, side, side * tunables.kick_roll
-	) * to_velocity
-	_kick_velocity += minf(
-		climb * tunables.kick_back, tunables.kick_back_max
-	) * omega * 1.3 * exp(1.0)
-
-	if recoil.x > 0.0 and tunables.kick_min > 0.0:
-		var lacking := maxf(0.0, tunables.kick_min * scale - climb)
-		_extra_pitch_velocity += lacking * to_velocity
-		_extra_back_velocity += lacking * tunables.kick_min_back * omega * 1.3 * exp(1.0)
+	var side := -1.0 if (recoil.y < 0.0 if signed_yaw else _rng.randf() < 0.5) else 1.0
+	_motion.punch(self, recoil, side)  # perf-lint: allow dynamic_call optional native class, once a shot
 
 
 ## Plays a melee swing ([member Tunables.swing_keys]) from its start. A swing pressed during a
 ## swing starts again from the top, which is what a second press looks like.
 func swing() -> void:
-	_start_action(tunables.swing_keys, tunables.swing_seconds)
+	if _motion != null:
+		_motion.act(tunables.swing_keys, tunables.swing_seconds)  # perf-lint: allow dynamic_call optional native class, on an event
 
 
 ## Plays a throw ([member Tunables.throw_keys]).
 func throw() -> void:
-	_start_action(tunables.throw_keys, tunables.throw_seconds)
+	if _motion != null:
+		_motion.act(tunables.throw_keys, tunables.throw_seconds)  # perf-lint: allow dynamic_call optional native class, on an event
 
 
 ## How far through the swing or throw playing, 0 to 1; 1 when none is.
 func action_fraction() -> float:
-	return _action
-
-
-func _start_action(keys: Array, seconds: float) -> void:
-	if keys.size() < 2:
-		return
-	_action_keys = keys
-	_action_seconds = seconds if is_finite(seconds) and seconds > 0.0 else 0.36
-	_action = 0.0
+	return _motion.action_fraction() if _motion != null else 1.0  # perf-lint: allow dynamic_call optional native class, a getter
 
 
 ## The muzzle climb, in degrees, a recoil of [param pitch] produces before [member feel].
@@ -324,16 +241,13 @@ func kick_degrees(pitch: float) -> float:
 ## spring as the weapon's own kick, so the two can never disagree about when a shot went
 ## off.
 func view_punch() -> Vector2:
-	return Vector2(_kick_rotation.x, _kick_rotation.y) * tunables.camera_share
+	return _motion.view_punch(self) if _motion != null else Vector2.ZERO  # perf-lint: allow dynamic_call optional native class, one call a frame
 
 
 ## A landing, with [param impact] the downward speed in metres a second.
 func land(impact: float) -> void:
-	if not is_finite(impact):
-		return
-	_landing = minf(
-		_landing + absf(impact) / 16.0 * tunables.landing_dip, tunables.landing_dip * 3.0
-	)
+	if _motion != null:
+		_motion.land(self, impact)  # perf-lint: allow dynamic_call optional native class, on an event
 
 
 ## Where the switch is: 1 fully in hand, 0 fully out of frame.
@@ -375,105 +289,17 @@ func set_charge(fraction: float) -> void:
 ## this frame; a teleport moves it a hundred and eighty degrees in one frame, and
 ## without this the weapon swings right across the screen on arrival.
 func reset() -> void:
-	_sway = Vector2.ZERO
-	_roll = 0.0
-	_strafe = 0.0
-	_bob_amount = 0.0
-	_kick = 0.0
-	_kick_velocity = 0.0
-	_kick_rotation = Vector3.ZERO
-	_kick_rotation_velocity = Vector3.ZERO
-	_extra_pitch = 0.0
-	_extra_pitch_velocity = 0.0
-	_extra_back = 0.0
-	_extra_back_velocity = 0.0
-	_landing = 0.0
 	_aim = 0.0
-	_action = 1.0
-	_inspect.reset()
+	if _motion != null:
+		_motion.reset()  # perf-lint: allow dynamic_call optional native class, on an event
 
 
 # --- The result -------------------------------------------------------------
 
 ## Everything above, as one transform to apply on top of the weapon's resting place.
+# native-twin: GSSimZeePose.offset
 func offset() -> Transform3D:
-	var holstered := 1.0 - _deploy
-
-	# Aiming steadies what the hands add, and leaves what the weapon does (kick, reload,
-	# deploy) alone: a reload at full aim still has to be seen to happen.
-	var steady := (1.0 - _aim * clampf(rules.aim_steadiness, 0.0, 1.0)) * lerpf(1.0, clampf(aim_sway_scale, 0.0, 1.0), _aim)
-	var carried := maxf(0.1, weight) * maxf(0.0, feel)
-
-	# The trail behind a strafe: opposite the move, so a step right leaves the gun to the left.
-	var trail := -_strafe * tunables.strafe_slide * carried * _strafe_rule(&"tilt", rules.strafe_tilt)
-	# [b]Sideways, aim holds nearly dead still.[/b] The sight is on the crosshair only while the
-	# gun is on the view axis, and a quarter of the look lag, the strafe trail and the bob's
-	# sideways swing (centimetres, at a half metre's range) slid the whole sight picture off the
-	# crosshair, left and right, in a fight: "when aimed in the gun slides to the left or right".
-	var steady_x := steady * (1.0 - _aim * 0.8)
-	var position := Vector3(
-		(_sway.x * rules.sway + trail) * steady_x,
-		_sway.y * rules.sway * steady - _landing * rules.landing,
-		(_kick + _extra_back) * maxf(0.0, rules.kick) + _charge * tunables.charge_pull
-	)
-
-	var bob := _bob_offset() * rules.bob
-	position += Vector3(bob.x * steady_x, bob.y * steady, bob.z * steady)
-	# Breathing: a held gun is never dead still, which is what "idle sway" asks of a standing view (a judge's frame
-	# difference of nothing). Less than a walk's bob, steadied at the sight like the rest, and off wherever the bob or the kick is (a sober view model).
-	position += Vector3(sin(_breath_time * 1.1) * 0.0022, sin(_breath_time * 1.7 + 0.8) * 0.0032, 0.0) * steady * idle_breath * maxf(0.0, feel) * maxf(0.0, minf(rules.bob, rules.kick))
-	position += aim_shift * _aim
-
-	# Roll is steadied too: at the sight a rolling gun is the sight picture tipping, and it
-	# was the one motion aim left whole. Counter-clockwise is positive, so a strafe right (the
-	# top leaning left) is a positive roll.
-	var roll := _roll * rules.sway + _strafe * tunables.strafe_roll * carried * _strafe_rule(&"tilt", rules.strafe_tilt)
-	# Roll and yaw of a strafe have their own aimed share (mp_vm_strafe_aimed) instead of steady_x.
-	var strafe_hold := lerpf(1.0, clampf(_strafe_rule(&"aimed", rules.strafe_aimed), 0.0, 1.0), _aim)
-	roll = _roll * rules.sway * steady_x \
-		+ _strafe * tunables.strafe_roll * carried * _strafe_rule(&"tilt", rules.strafe_tilt) * strafe_hold
-	var basis := Basis.from_euler(Vector3(0.0, 0.0, deg_to_rad(roll)))
-
-	# The authored half: the draw and the reload, both turned about the grip like the kick.
-	# A rotation about this transform's origin is a rotation about the camera, which swings
-	# the whole gun across the screen rather than turning it in the hand.
-	var drawn := sample_keys(tunables.draw_keys, _deploy) if holstered > 0.0 else [Vector3.ZERO, Vector3.ZERO]
-	var reloaded := [Vector3.ZERO, Vector3.ZERO]
-	if _reload > 0.0:
-		reloaded = sample_keys(tunables.reload_keys, _reload)
-	elif _release > 0.0:
-		var cut := sample_keys(tunables.reload_keys, _release_at)
-		reloaded = [(cut[0] as Vector3) * _release, (cut[1] as Vector3) * _release]
-	var swung := sample_keys(_action_keys, _action) if _action < 1.0 else [Vector3.ZERO, Vector3.ZERO]
-	var looked := [Vector3.ZERO, Vector3.ZERO]
-	if _inspect.fraction() < 1.0 and tunables.inspect_keys.size() >= 2:
-		var shown := _inspect.shown()
-		var seen := sample_keys(tunables.inspect_keys, _inspect.fraction())
-		looked = [(seen[0] as Vector3) * shown, (seen[1] as Vector3) * shown]
-	var acted: Vector3 = (drawn[1] as Vector3) + (reloaded[1] as Vector3) + (swung[1] as Vector3) + (looked[1] as Vector3) \
-		+ tunables.sprint_rotation * _sprint
-	# A strafe right drags the muzzle left (positive yaw, about the grip).
-	acted.y += _strafe * tunables.strafe_yaw * carried * _strafe_rule(&"tilt", rules.strafe_tilt) * _strafe_rule(&"yaw", rules.strafe_yaw) * strafe_hold
-	acted.z += sin(_bob_distance * tunables.bob_per_metre * PI) * tunables.sprint_bob_roll * _sprint * _bob_amount
-	position += (drawn[0] as Vector3) + (reloaded[0] as Vector3) + (swung[0] as Vector3) + (looked[0] as Vector3) \
-		+ tunables.sprint_offset * _sprint
-	var hand := Basis.from_euler(Vector3(
-		deg_to_rad(acted.x), deg_to_rad(acted.y), deg_to_rad(acted.z)
-	))
-
-	# The kick turns about the grip, inside everything else: sway and bob carry the
-	# kicking weapon around, rather than the kick being taken about wherever sway left it.
-	var held := (1.0 - _aim * clampf(aim_kick_steadiness, 0.0, 1.0)) * maxf(0.0, rules.kick)
-	var kick := Basis.from_euler(Vector3(
-		deg_to_rad((_kick_rotation.x + _extra_pitch) * held),
-		deg_to_rad(_kick_rotation.y * held),
-		deg_to_rad(_kick_rotation.z * held)
-	))
-	var about_grip := Transform3D(Basis.IDENTITY, pivot) \
-		* Transform3D(hand * kick, Vector3.ZERO) \
-		* Transform3D(Basis.IDENTITY, -pivot)
-
-	return Transform3D(basis, position) * about_grip
+	return _motion.offset(self) if _motion != null else Transform3D.IDENTITY  # perf-lint: allow dynamic_call optional native class, one call a frame
 
 
 ## The deploy fraction, for a caller that wants to hide the model entirely at zero.
@@ -483,190 +309,29 @@ func deploy_fraction() -> float:
 
 # --- Internals --------------------------------------------------------------
 
-func _advance_sway(step: float, look_delta: Vector2) -> void:
-	var reference := maxf(1.0, tunables.sway_reference)
-	# Divided by the step to get degrees a second: the same mouse movement over two
-	# frames must produce the same sway as over one, or the weapon sways further at a
-	# low frame rate.
-	var rate := Vector2(
-		look_delta.x / step / reference, look_delta.y / step / reference
-	)
-	rate.x = clampf(rate.x, -1.0, 1.0)
-	rate.y = clampf(rate.y, -1.0, 1.0)
-
-	var scale := tunables.sway_amount * maxf(0.1, weight) * maxf(0.0, feel)
-	# The weapon lags the turn, so turning right leaves it behind on the left. Yaw is
-	# positive to the LEFT (the controller's Basis(UP, yaw)), so a right turn is a negative
-	# rate and the lag is that same sign on X: this was negated, and the contact sheet's
-	# "turning right" frame showed the gun leading the turn. Pitch is up-positive, so a look
-	# up leaves the weapon low: negated.
-	var target := Vector2(rate.x * scale, -rate.y * scale)
-
-	var follow := _smoothing(step, tunables.sway_response)
-	_sway = _sway.lerp(target, follow)
-	# Rolls into the turn: clockwise (negative) turning right, which is a negative rate.
-	_roll = lerpf(
-		_roll, rate.x * tunables.sway_roll * maxf(0.1, weight) * maxf(0.0, feel), follow
-	)
-
-
-## The gun's own strafe value when its profile sets one, else the server's.
-func _strafe_rule(key: StringName, fallback: float) -> float:
-	return float(gun_strafe.get(key, fallback))
-
-
-## Strafing: the weapon trails the sideways motion (it lags to the side opposite the move) and
-## leans against it, which is what a hand does when the body slides under it. Driven by the
-## sideways ground speed in metres a second, signed to the right.
-func _advance_strafe(step: float, lateral: float) -> void:
-	var side := clampf(lateral if is_finite(lateral) else 0.0, -1.0e3, 1.0e3)
-	var target := clampf(side / maxf(0.1, tunables.strafe_reference), -1.0, 1.0)
-	_strafe = lerpf(_strafe, target, _smoothing(step, tunables.strafe_response * maxf(0.1, _strafe_rule(&"response", rules.strafe_response))))
-
-
-func _advance_bob(step: float, speed: float, on_floor: bool, crouched: bool) -> void:
-	var ground := maxf(0.0, speed) if is_finite(speed) else 0.0
-
-	# Airborne means no footfalls, so the bob fades out rather than continuing in the
-	# air — which is the tell that a bob is driven by a timer rather than by walking.
-	var target := 0.0
-	if on_floor:
-		target = clampf(ground / maxf(0.1, tunables.bob_reference), 0.0, 1.0)
-	if crouched:
-		target *= 0.45
-
-	_bob_amount = lerpf(
-		_bob_amount, target, _smoothing(step, tunables.bob_response)
-	)
-
-	# Advanced by distance travelled rather than by time, so the weapon stops bobbing
-	# the instant the player stops rather than easing out over half a step, and a player
-	# walking into a wall does not bob at all.
-	if on_floor:
-		var cadence := ground
-		if tunables.bob_max_rate > 0.0 and tunables.bob_per_metre > 0.0:
-			cadence = minf(ground, tunables.bob_max_rate * lerpf(1.0, 1.35, _sprint) / tunables.bob_per_metre)
-		_bob_distance += cadence * step
-
-	_bob_distance = fposmod(_bob_distance, 1000.0)
-
-
-func _bob_offset() -> Vector3:
-	if _bob_amount <= 0.0001:
-		return Vector3.ZERO
-
-	var phase := _bob_distance * tunables.bob_per_metre * TAU
-	var scale := tunables.bob_amount * _bob_amount * maxf(0.1, weight) * maxf(0.0, feel)
-	scale *= lerpf(1.0, tunables.sprint_bob, _sprint)
-
-	# A figure of eight: the lateral term runs at half the vertical's frequency, which
-	# is what a walk cycle does — two footfalls per left-right sway.
-	#
-	# [b]sin squared, not |sin|.[/b] |sin| has the same period and a corner at every footfall:
-	# the weapon's vertical speed reverses in one frame, which at 144 fps is a 5 mm jolt per
-	# step, found by the suite's jolt check. sin squared turns over smoothly.
-	var s := sin(phase)
-	return Vector3(
-		sin(phase * 0.5) * scale * tunables.bob_lateral,
-		s * s * scale - scale * 0.5,
-		0.0
-	)
-
-
-## The recoil spring, critically damped and solved exactly.
-##
-## [b]Exactly, not integrated, and both integrators were tried.[/b] Explicit Euler adds
-## energy at every step, so a spring that should settle grows until the weapon is flying
-## around the screen — a few seconds of held automatic fire before it shows, and it looks
-## like tuning rather than integration. Semi-implicit Euler fixed that and replaced it with
-## two quieter faults at this stiffness: it is only stable while w * dt stays under about
-## 2, which a 10 fps frame is not, and under critical damping it bleeds about a third of
-## every kick away in the first step, so the climb asked for was never the climb drawn.
-## A critically damped spring has a closed form, and the closed form has neither fault at
-## any frame time.
-func _advance_kick(step: float) -> void:
-	var omega := _omega()
-
-	# The push-back runs a little stiffer than the rotation, so the weapon is back in the
-	# hand before the muzzle has finished coming down: the order a real one recovers in.
-	var back := _critical(_kick, _kick_velocity, omega * 1.3, step)
-	_kick = back.x
-	_kick_velocity = back.y
-
-	for axis in range(3):
-		var turned := _critical(
-			_kick_rotation[axis], _kick_rotation_velocity[axis], omega, step
-		)
-		_kick_rotation[axis] = turned.x
-		_kick_rotation_velocity[axis] = turned.y
-
-	var extra_back := _critical(_extra_back, _extra_back_velocity, omega * 1.3, step)
-	_extra_back = extra_back.x
-	_extra_back_velocity = extra_back.y
-	var extra_pitch := _critical(_extra_pitch, _extra_pitch_velocity, omega, step)
-	_extra_pitch = extra_pitch.x
-	_extra_pitch_velocity = extra_pitch.y
-	_extra_pitch = clampf(_extra_pitch, -20.0, 20.0)
-	_extra_back = clampf(_extra_back, -0.2, 0.2)
-
-	# Clamped so that a stack of impulses in one frame cannot throw the weapon somewhere
-	# that reads as broken rather than as kicking.
-	_kick = clampf(_kick, -0.5, 0.5)
-	_kick_rotation.x = clampf(_kick_rotation.x, -45.0, 45.0)
-	_kick_rotation.y = clampf(_kick_rotation.y, -45.0, 45.0)
-	_kick_rotation.z = clampf(_kick_rotation.z, -45.0, 45.0)
-
-
-## One critically damped spring at rest at zero, advanced [param t] seconds from position
-## [param x] and velocity [param v]. Returns the new position and velocity.
-static func _critical(x: float, v: float, omega: float, t: float) -> Vector2:
-	var decay := exp(-omega * t)
-	var c := v + omega * x
-	return Vector2((x + c * t) * decay, (v - omega * c * t) * decay)
-
-
-## The recoil spring's natural frequency for this weapon.
-func _omega() -> float:
-	var rate := 1.0
-	if fire_interval > 0.0:
-		rate = clampf(tunables.kick_rate_ref / fire_interval, 1.0, maxf(1.0, tunables.kick_rate_max))
-	return maxf(1.0, tunables.kick_response) * rate / sqrt(clampf(weight, 0.5, 4.0))
-
 
 ## The recoil curve: linear for small recoil, flattening for large.
 func _compress(r: float) -> float:
 	return r / (1.0 + r * maxf(0.0, tunables.kick_knee))
 
 
-func _advance_landing(step: float) -> void:
-	_landing = move_toward(
-		_landing, 0.0, _landing * tunables.landing_response * step + 0.0005
-	)
-
-
-## Frame-rate independent exponential smoothing.
-##
-## [b]`1 - exp(-rate * dt)`, not `rate * dt`.[/b] The linear form is the one everybody
-## writes and it is a different amount of smoothing at 60 fps and at 144, so a weapon
-## tuned on one machine sways visibly differently on another.
-static func _smoothing(step: float, rate: float) -> float:
-	return 1.0 - exp(-maxf(0.0, rate) * step)
-
-
 func describe() -> Dictionary:
-	return {
-		"sway": _sway,
-		"roll": _roll,
-		"strafe": _strafe,
-		"bob": _bob_amount,
-		"kick": _kick,
-		"kick_rotation": _kick_rotation,
+	var out := {
+		"sway": Vector2.ZERO,
+		"roll": 0.0,
+		"strafe": 0.0,
+		"bob": 0.0,
+		"kick": 0.0,
+		"kick_rotation": Vector3.ZERO,
+		"landing": 0.0,
+		"action": 1.0,
+		"inspect": 1.0,
 		"deploy": _deploy,
 		"reload": _reload,
 		"charge": _charge,
-		"landing": _landing,
-		"action": _action,
-		"inspect": _inspect.fraction(),
 		"weight": weight,
 		"feel": feel,
 	}
+	if _motion != null:
+		out.merge(_motion.describe(), true)  # perf-lint: allow dynamic_call optional native class, for a debug panel
+	return out

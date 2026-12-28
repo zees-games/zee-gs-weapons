@@ -83,6 +83,11 @@ const WALL_NAMES: PackedStringArray = ["wall_reach", "wall_margin", "wall_stiffn
 
 ## Weapon id (String) -> its [method wall_for] answer; emptied by every change made through this class's methods.
 var _wall_cache: Dictionary = {}
+## Weapon id -> its [method aim_row_for] answer, emptied with [member _wall_cache].
+var _aim_rows: Dictionary = {}
+
+## [method view_row_for] by weapon id, until a value changes.
+var _view_rows: Dictionary = {}
 ## Weapon id (String) -> the `params["ads"]` value [method set_def_row] last took, so the row handed over every tick is checked once.
 var _def_src: Dictionary = {}
 
@@ -142,6 +147,8 @@ func set_value(id: StringName, key: String, value: Variant) -> bool:
 		GSLog.warn(CHANNEL, "ads value refused", {"key": key, "value": str(value), "weapon": id})
 		return false
 	_wall_cache.clear()
+	_aim_rows.clear()
+	_view_rows.clear()
 	if id == &"":
 		base[key] = clean
 	else:
@@ -172,6 +179,8 @@ func set_def_row(id: StringName, row: Variant) -> void:
 		return
 	_def_src[sid] = row
 	_wall_cache.clear()
+	_aim_rows.clear()
+	_view_rows.clear()
 	var clean := {}
 	if row is Dictionary:
 		var scratch := ZeeAdsRules.new()
@@ -312,8 +321,35 @@ func wall_for(id: StringName) -> Dictionary:
 	var out := {}
 	for i in WALL_KEYS.size():
 		out[WALL_KEYS[i]] = float(value_for(id, WALL_NAMES[i]))
+	out["view_scale"] = view_scale_for(id)
 	out.make_read_only()
 	_wall_cache[sid] = out
+	return out
+
+
+## What a tick of a rig reads for [param id], for gs-sim's [code]GSSimRigTurn[/code]: `[numbers, wall]` with the numbers
+## enabled, aim time (0 = the art's), move speed, spread, recoil, quickscope fire minimum, view scale and wall shot, and
+## [method wall_for]. Kept until a value changes: callers read it and must not change it.
+func aim_row_for(id: StringName) -> Array:
+	var hit: Variant = _aim_rows.get(id)
+	if hit != null:
+		return hit
+	var numbers := PackedFloat64Array([float(enabled_for(id)), aim_time_for(id, 0.0), move_speed_for(id), spread_for(id),
+		recoil_for(id), quickscope_fire_min_for(id), view_scale_for(id), float(wall_shot_for(id))])
+	var out := [numbers, wall_for(id)]
+	_aim_rows[id] = out
+	return out
+
+
+## What a frame of a view model reads for [param id], for gs-sim's [code]GSSimZeeView[/code]: `[numbers, strafe]` with the
+## numbers aim time (0 = the art's), sway and where a scope's picture starts, and [method strafe_for]. Kept until a value
+## changes: callers read it and must not change it.
+func view_row_for(id: StringName) -> Array:
+	var hit: Variant = _view_rows.get(id)
+	if hit != null:
+		return hit
+	var out := [PackedFloat64Array([aim_time_for(id, 0.0), sway_for(id), scope_fade_start_for(id)]), strafe_for(id)]
+	_view_rows[id] = out
 	return out
 
 
@@ -367,6 +403,8 @@ func adopt_wire(text: String) -> bool:
 	if text == to_wire():
 		return true
 	_wall_cache.clear()
+	_aim_rows.clear()
+	_view_rows.clear()
 	for key: String in PREDICTED:
 		base[key] = SPECS[key]["default"]
 	for id: String in weapons:

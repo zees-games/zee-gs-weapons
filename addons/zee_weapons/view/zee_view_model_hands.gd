@@ -25,29 +25,16 @@ var ads_rules: ZeeAdsRules = null:
 
 ## Every frame, where the hands belong: [param grip] and [param fore] in [param anchor]'s space, for a game that draws its own arms (with [member show_arms] off).
 ## With [member hands_scale] or [member hands_min_distance] set, the anchor is the drawn weapon scaled about the eye to
-## that share of life size ([ZeeHandsFrame]), so a game's own arms reach it; otherwise the drawn weapon itself.
+## that share of life size, so a game's own arms reach it; otherwise the drawn weapon itself.
 signal hands_reached(anchor: Node3D, grip: Vector3, fore: Vector3, pose: StringName)
-
-## The share of a reload the support hand spends leaving the grip for the well, and returning.
-const SUPPORT_EASE := 0.12
 
 const ReloadSequence := preload("zee_reload_sequence.gd")
 
 ## The reload being played as phases (zee_reload_sequence.gd), or null for the generic one.
 var _seq: ReloadSequence = null
 
-## The generic reload's support hand ([GSViewReload]): how far below the well it holds the magazine, and the path,
-## its away point the old keys' low fetch and its marks this pack's magazine timings (the hand reaches the magazine
-## at 0.16, it is fetched by 0.36, the fresh one carried up and seated at 0.58, the hand home by 0.78).
-const GENERIC_GRAB := 0.035
-var _generic_reload := _make_generic_reload()
-
-
-static func _make_generic_reload() -> GSViewReload:
-	var r := GSViewReload.for_magazine(Vector3.ZERO, 0.15)
-	r.away = Vector3(0.0, -0.205, 0.08)
-	r.marks = PackedFloat32Array([0.16, 0.24, 0.36, 0.5, 0.58, 0.78])
-	return r
+## GameSpice Sim's `GSSimZeeHands`: where the hands are, each frame.
+var _hand_places: RefCounted = GSNativeHooks.make(&"GSSimZeeHands", "the hands are not put on the gun")
 
 var _hands_frame: Node3D = null
 
@@ -61,85 +48,19 @@ var _hands_frame: Node3D = null
 ## Every frame, the arms onto the hands: the hands follow the gun while the built arms' shoulders stay
 ## put in the view, so neither a wall's pull-back nor a reload swings them up into view or past the near plane.
 func _place_hands() -> void:
-	if _art == null or _aim_node == null:
-		return
-	var aim := _aim_node.transform
-	var pose := _art.pose if _art.has_model() else &"fists"
-	var fore := aim * _support_hand()
-	var in_seq := _seq != null and _reload_fraction > 0.0 and _reload_fraction < 1.0
-	# A reload cut short: the hands ease home from where it was cut, with the gun (ZeeWeaponPose.set_reload_release).
-	var held := _release_weight()
-	var right := Vector3.ZERO
-	if in_seq:
-		right = _seq.right_offset(_reload_fraction)
-	elif held > 0.0 and _seq != null:
-		right = _seq.right_offset(_release_at) * held
-	var grip := aim * (_grip_at + right)
-	var anchor := _animated
-	if hands_scale != 1.0 or hands_min_distance > 0.0:
-		var to_holder := transform * _animated.transform * aim * _holder.transform
-		var scale := ZeeHandsFrame.life_scale(to_holder, _art) / maxf(hands_scale, 0.01)
-		scale = ZeeHandsFrame.keep_distance(scale, (transform * _animated.transform * grip).length(), hands_min_distance)
-		ZeeHandsFrame.place(_hands_frame, self, _animated, scale)
-		anchor = _hands_frame
-	hands_reached.emit(anchor, grip, fore, pose)
-	if _arms == null or not _arms.has_method("reach"):
-		return
-	var into := Transform3D.IDENTITY
-	if _arms.get_parent() == _animated:
-		_arms.transform = _animated.transform.affine_inverse()
-		into = _arms.transform.affine_inverse()
-	aim = into * aim
-	grip = into * grip
-	fore = into * fore
-	if "support_free" in _arms:
-		_arms.set("support_free", in_seq or held > 0.0 or (_has_well and not _feeds and _reload_fraction > 0.0 and _reload_fraction < 1.0))
-	if "support_blend" in _arms:
-		var f := _release_at if held > 0.0 else _reload_fraction
-		_arms.set("support_blend", clampf(minf(f, 1.0 - f) / SUPPORT_EASE, 0.0, 1.0) * (held if held > 0.0 else 1.0))
-	# A game's own arms may answer the older three-argument reach; they get no axes.
-	if _arms.get_method_argument_count("reach") >= 6:
-		_arms.call(
-			"reach", grip, fore, pose,
-			aim.basis * _grip_axis, aim.basis * _fore_axis, _grip_radius
-		)
-	else:
-		_arms.call("reach", grip, fore, pose)
-
-## Where the support hand is this frame: on the fore-end, or, through a reload of a weapon with
-## a magazine, to the well, down with the old magazine and out of sight, back up with the next
-## one, and back to the fore-end. Keys in the same shape as the gun's, so the two agree.
-func _support_hand() -> Vector3:
-	var held := _release_weight()
-	if held > 0.0 and _reload_fraction <= 0.0:
-		return _fore_at.lerp(_support_hand_at(_release_at), held)
-	return _support_hand_at(_reload_fraction)
+	if _hand_places != null:
+		_hand_places.place(self)  # perf-lint: allow dynamic_call optional native class, one call per frame
 
 
-## How much of a cut reload's pose is left in the hands, smoothstepped: 1 just cut, 0 home.
-func _release_weight() -> float:
-	var r := clampf(_release, 0.0, 1.0)
-	return r * r * (3.0 - 2.0 * r)
-
-
-## [method _support_hand] at reload fraction [param f].
+## Where the support hand is at reload fraction [param f]: on the fore-end, or, through a reload, to the well, down with
+## the old magazine, back up with the next one and home; with the keys below, or a composed reload's own.
 func _support_hand_at(f: float) -> Vector3:
-	if _seq != null and f > 0.0 and f < 1.0:
-		return _seq.left_hand(f)
-	if not _has_well or f <= 0.0 or f >= 1.0:
-		return _fore_at
-	if _feeds:
-		return ZeeWeaponPose.sample_keys(_feed_keys, f)[0]
-	# gs-player-char's magazine change, its marks on this pack's timings (_animate_magazine and the reload keys): the
-	# hand on the magazine, the old one dropped, the hand down and away, the fresh one up under the well, seated, home.
-	# Its grab point sits GENERIC_GRAB below the well, where the fresh magazine is drawn from the hand to its seat.
-	_generic_reload.well = _well + Vector3.UP * (_generic_reload.length * 0.55 - GENERIC_GRAB)
-	_generic_reload.sample(f, _fore_at)
-	return _generic_reload.hand
+	return _hand_places.support_hand(self, f) if _hand_places != null else _fore_at
+
 
 ## The support hand's keys for a gun fed by hand ([member ZeeWeaponArt.load_from]): bolt back, each round fetched, carried and pushed home, bolt closed. Built once per weapon.
-## The round is drawn at the hand ([constant FEED_CARRY] above it) for the whole trip, because [method _animate_magazine] reads the hand and the two must not part.
-func _build_feed_keys(art: ZeeWeaponArt) -> Array:
+## The round is drawn at the hand ([constant FEED_CARRY] above it) for the whole trip, because the round is placed from the hand and the two must not part.
+func _build_feed_keys(art: ZeeWeaponArt) -> PackedFloat64Array:
 	var carry := FEED_CARRY
 	var keys: Array = [[0.0, _fore_at, Vector3.ZERO], [0.06, _fore_at, Vector3.ZERO]]
 	var start := FEED_START
@@ -164,22 +85,7 @@ func _build_feed_keys(art: ZeeWeaponArt) -> Array:
 	else:
 		keys.append([0.84, _fore_at, Vector3.ZERO])
 	keys.append([1.0, _fore_at, Vector3.ZERO])
-	return keys
-
-## A fed round in the hand: where it is this frame in the holder's (model) space, and whether
-## it is drawn; empty when it is in the gun or not yet fetched.
-func _fed_round(fraction: float) -> Dictionary:
-	var count := maxi(1, _art.load_count)
-	var span := (FEED_END - FEED_START) / float(count)
-	var into := fraction - FEED_START
-	if into < 0.0 or fraction >= FEED_END:
-		return {}
-	var local := fmod(into, span) / span
-	if local >= FEED_AT_SEAT:
-		return {}
-	var hand := _support_hand() + FEED_CARRY
-	var at := _holder.transform.affine_inverse() * hand
-	return {"at": at} if at.is_finite() else {}
+	return ReloadSequence.key_rows(keys)
 
 ## Where the muzzle is right now in world space, for a flash, a tracer and a shell; the simulation never reads it.
 func muzzle_transform() -> Transform3D:

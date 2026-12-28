@@ -28,8 +28,9 @@ extends Node3D
 
 ## How much of a weapon's recoil a watcher sees.
 const Dress := preload("zee_attachment_dress.gd")
-const WallRay := preload("zee_world_wall_ray.gd")
+const WorldTicks := preload("zee_world_ticks.gd")
 const WatchedMag := preload("zee_watched_magazine.gd")
+const HandReach := preload("zee_hand_reach.gd")
 const LateModel := preload("zee_late_model.gd")
 
 const RECOIL_SHARE := 0.35
@@ -84,19 +85,6 @@ const THROW_SECONDS := 0.55
 const THROW_RELEASE := 0.36
 const THROW_BACK := 0.9
 
-## A watcher's reload, in the hand's frame like the swing: the gun dipped and rolled so its well faces the support
-## hand, which goes from the fore-end to the well, down to the belt and back once per cycle (one reload, or one round).
-const RELOAD_DIP := Vector3(0.0, -0.05, 0.03)
-const RELOAD_TURN := Vector3(-18.0, 12.0, 38.0)
-const RELOAD_SUPPORT_KEYS := [
-	[0.0, Vector3(0.0, 0.0, 0.0), Vector3.ZERO],
-	[0.25, Vector3(1.0, 0.0, 0.0), Vector3.ZERO],
-	[0.5, Vector3(1.0, 1.0, 0.0), Vector3.ZERO],
-	[0.75, Vector3(1.0, 0.0, 0.0), Vector3.ZERO],
-	[0.9, Vector3(1.0, 0.0, 0.0), Vector3.ZERO],
-	[1.0, Vector3(0.0, 0.0, 0.0), Vector3.ZERO],
-]
-
 @export_group("Attachment")
 
 ## The attachment point on the character to hang from.
@@ -134,24 +122,55 @@ const RELOAD_SUPPORT_KEYS := [
 @export var sounds: bool = true
 
 ## Pulls the weapon back and holds it low when a wall is within the gun's length, so a watcher does not see it through the wall. Off switch for a game with its own.
-@export var wall_response: bool = true
+@export var wall_response: bool = true:
+	set(value):
+		wall_response = value
+		_reset_slot()
 ## Physics layers the wall probe stops on; the carrier's own body is skipped, and so are other characters.
-@export_flags_3d_physics var wall_mask: int = 0xFFFFFFFF
+@export_flags_3d_physics var wall_mask: int = 0xFFFFFFFF:
+	set(value):
+		wall_mask = value
+		_reset_slot()
 ## Furthest the gun is pulled back, in metres.
-@export_range(0.0, 1.0, 0.01) var wall_max_pull: float = 0.3
+@export_range(0.0, 1.0, 0.01) var wall_max_pull: float = 0.3:
+	set(value):
+		wall_max_pull = value
+		_reset_slot()
 ## Degrees the muzzle drops per metre of pull-back.
-@export_range(0.0, 400.0, 1.0) var wall_tilt_per_m: float = 150.0
+@export_range(0.0, 400.0, 1.0) var wall_tilt_per_m: float = 150.0:
+	set(value):
+		wall_tilt_per_m = value
+		_reset_slot()
 ## Smoothing rate of the response, per second.
-@export_range(0.5, 40.0, 0.5) var wall_rate: float = 12.0
+@export_range(0.5, 40.0, 0.5) var wall_rate: float = 12.0:
+	set(value):
+		wall_rate = value
+		_reset_slot()
 ## Metres from the viewport's camera past which the wall probe is skipped and the pull-back holds where it was:
 ## nobody reads a few centimetres of pull at that distance. 0 = probe at any distance.
-@export_range(0.0, 200.0, 1.0) var wall_probe_range: float = 25.0
+@export_range(0.0, 200.0, 1.0) var wall_probe_range: float = 25.0:
+	set(value):
+		wall_probe_range = value
+		_reset_slot()
 ## Probes while the hand is outside the camera's view too; off skips it there, and the pull-back holds.
-@export var wall_probe_offscreen: bool = false
+@export var wall_probe_offscreen: bool = false:
+	set(value):
+		wall_probe_offscreen = value
+		_reset_slot()
 
-const WALL_ARM := 0.45
-const WALL_MARGIN := 0.04
-const WALL_PROBE_EVERY := 0.05
+## Whether the shared ticker moves this gun; a tool that steps it with [method advance] turns it off.
+var ticking: bool = true:
+	set(value):
+		ticking = value
+		_reset_slot()
+
+## The `GSSimWorldAwake` that moves this gun and its place there, -1 for none. While it is open the gun's own state
+## below is the library's; [method _load_state] brings it back.
+var _awake_by: Object = null
+var _slot := -1
+var _open_asked := false
+## Steps only the gun [method advance] is called on.
+static var _by_hand: Object = null
 
 var _wall_amount: float = 0.0
 var _wall_target: float = 0.0
@@ -240,6 +259,7 @@ func attach_to(character: Object) -> bool:
 
 	if not (point is Node):
 		return false
+	_reset_slot()
 
 	if get_parent() != null:
 		get_parent().remove_child(self)
@@ -254,6 +274,7 @@ func attach_to(character: Object) -> bool:
 ## Draws [param art]'s weapon at the hand, replacing whatever was there.
 func equip(art: ZeeWeaponArt) -> GSResult:
 	_build()
+	_reset_slot()
 	_clear_models()
 
 	_art = art
@@ -293,6 +314,7 @@ func equip(art: ZeeWeaponArt) -> GSResult:
 
 ## Draws [param fitting]'s attachments on the weapon in hand, and moves the muzzle to the suppressor's end.
 func set_fitting(fitting: GSWeaponFitting) -> void:
+	_reset_slot()
 	_fitting = fitting.duplicate_fitting() if fitting != null else null
 	if _weapon == null or _art == null:
 		return
@@ -311,6 +333,7 @@ func on_fitted(code: int) -> void:
 
 
 func clear() -> void:
+	_reset_slot()
 	_send_support(false)
 	_clear_models()
 	_art = null
@@ -391,7 +414,10 @@ func on_fired(
 		ZeeWeaponNet.KIND_THROW:
 			throw()
 		_:
-			_kick = minf(_kick + recoil.x * 0.008 * RECOIL_SHARE, 0.08)
+			if _slot >= 0:
+				_awake_by.call(&"kick", _slot, recoil.x * 0.008 * RECOIL_SHARE, 0.08)  # perf-lint: allow dynamic_call optional native class, once a shot
+			else:
+				_kick = minf(_kick + recoil.x * 0.008 * RECOIL_SHARE, 0.08)
 
 	if with_effects and effects and is_inside_tree() and not _carrier_draws_its_own():
 		if _charge_fx != null:
@@ -438,10 +464,12 @@ func _person() -> Object:
 
 ## How far through the swing or throw playing, 0 to 1; 1 when none is.
 func action_fraction() -> float:
+	_load_state()
 	return _action
 
 
 func _start_action(keys: Array, seconds: float, hides: bool) -> void:
+	_reset_slot()
 	_action_keys = keys
 	_action_seconds = seconds
 	_action_hides = hides
@@ -467,6 +495,8 @@ func on_switching(switching: bool) -> void:
 
 ## Whether the character is reloading (the replicated flag): plays the watcher's reload while it is on.
 func on_reloading(reloading: bool) -> void:
+	if reloading != _reloading:
+		_reset_slot()
 	if reloading and not _reloading:
 		_reload_time = 0.0
 		_reload_period = _cycle_seconds()
@@ -475,7 +505,7 @@ func on_reloading(reloading: bool) -> void:
 
 ## How far into the watcher's reload, 0 to 1 per cycle; -1 when none is showing.
 func reload_fraction() -> float:
-	return fposmod(_reload_time / _reload_period, 1.0) if _reload_blend > 0.0 else -1.0
+	return fposmod(_reload_time / _reload_period, 1.0) if _load_state() > 0.0 else -1.0
 
 
 ## One cycle of the support hand: the weapon's whole reload, or one round of a reload by the round.
@@ -487,107 +517,127 @@ func _cycle_seconds() -> float:
 	return clampf(float(def.reload_ticks) / rate, 0.4, 6.0)
 
 
-func _process(delta: float) -> void:
-	advance(delta)
-
-
-## One frame of the hand, [param delta] seconds long. [method _process] calls it; a tool that
-## freezes processing (`tools/world_sheet.gd`) calls it with a fixed step, so a frame is the
-## same picture on every machine.
+## One frame of this gun with a delta of the caller's, for a tool or a suite; a game leaves it to the shared ticker.
+## Nothing moves without GameSpice Sim.
 func advance(delta: float) -> void:
-	if Engine.is_editor_hint() or not _built or _holder == null:
+	if Engine.is_editor_hint() or not _built or _holder == null or not is_finite(delta) or delta < 0.0:
 		return
-	if not is_finite(delta) or delta < 0.0:
+	_reset_slot(false)
+	if _by_hand == null:
+		_by_hand = WorldTicks.make_awake()
+	if _by_hand == null:
 		return
+	_make_slot(_by_hand)
+	_by_hand.call(&"step", delta)  # perf-lint: allow dynamic_call optional native class, tools and suites
+	_reset_slot()
 
-	_reload_blend = move_toward(_reload_blend, 1.0 if _reloading else 0.0, delta / 0.2)
-	_reload_time += delta
-	_follow_person()
-	_advance_wall(delta)
-	if _wall_amount <= 0.0 and _wall_was and _kick <= 0.00001:
-		_wall_was = false
-	elif _wall_amount > 0.0:
-		_wall_was = true
-	if not _wall_was and _kick <= 0.00001 and _action >= 1.0 and _sprint <= 0.0 and not _sprint_was_on and _reload_blend <= 0.0 and not _reloading:
+
+func _enter_tree() -> void:
+	_reset_slot()
+
+
+func _exit_tree() -> void:
+	_reset_slot(false)
+
+
+## Told by the library: the gun's person is gone or changed how it holds.
+func on_awake_lost() -> void:
+	_reset_slot()
+
+
+## Told by the library: a throw let go of the weapon, or the hand has the next one.
+func on_awake_shown(shown: bool) -> void:
+	_show_in_hand(shown)
+
+
+## Takes the gun back from the library and, unless [param again] is false, hands it over anew at the end of the frame.
+## Everything that changes what the library was told goes through here.
+func _reset_slot(again := true) -> void:
+	_load_state()
+	if _slot >= 0:
+		_awake_by.call(&"close", _slot)  # perf-lint: allow dynamic_call optional native class, on a change
+	_slot = -1
+	if again and ticking and not _open_asked and is_inside_tree() and not Engine.is_editor_hint():
+		_open_asked = true
+		_load_slot.call_deferred()
+
+
+func _load_slot() -> void:
+	_open_asked = false
+	if _slot >= 0 or not ticking or not _built or not is_inside_tree():
 		return
-	_sprint_was_on = _sprint > 0.0
-
-	# Decayed rather than sprung. A watcher cannot see an overshoot at twenty metres, so
-	# the spring the view model runs would be arithmetic nobody ever sees the result of.
-	_kick = move_toward(_kick, 0.0, _kick * 12.0 * delta + 0.0002)
-
-	var turn := Basis.IDENTITY
-	var moved := Vector3.ZERO
-	if _action < 1.0:
-		_action = minf(1.0, _action + delta / maxf(_action_seconds, 0.01))
-		var at := ZeeWeaponPose.sample_keys(_action_keys, _action)
-		moved = at[0]
-		var degrees: Vector3 = at[1]
-		turn = Basis.from_euler(Vector3(
-			deg_to_rad(degrees.x), deg_to_rad(degrees.y), deg_to_rad(degrees.z)
-		))
-	_show_in_hand(not (_action_hides and _action >= THROW_RELEASE and _action < THROW_BACK))
-	if _reload_blend > 0.0:
-		var share := smoothstep(0.0, 1.0, _reload_blend)
-		moved += RELOAD_DIP * share
-		turn = turn * Basis.from_euler(RELOAD_TURN * share * (PI / 180.0))
-
-	# About the grip, which is where the hand is: the rest transform's origin.
-	var rest := _rest()
-	var carry := _sprint_carry()
-	var low := Basis.from_euler(Vector3(-deg_to_rad(_wall_amount * wall_tilt_per_m), 0.0, 0.0))
-	_holder.transform = Transform3D(
-		low * carry[1] * turn * rest.basis, rest.origin + moved + carry[0] + Vector3(0.0, 0.0, _kick + _wall_amount)
-	)
-	_advance_watched_magazine()
+	var shared := WorldTicks.make_shared()
+	if shared == null:
+		return
+	if shared.awake == null:
+		shared.awake = WorldTicks.make_awake()
+		shared.set_process(shared.awake != null)
+	if shared.awake != null:
+		_make_slot(shared.awake)
 
 
-## The magazine a watcher sees change: in the support hand from the well, down to the belt and back (the middle
-## half of the reload's cycle), so the hand goes for something and brings it.
-func _advance_watched_magazine() -> void:
-	var fraction := reload_fraction()
-	var show_it := _reload_blend > 0.5 and fraction >= 0.26 and fraction <= 0.74 and _weapon != null and _support_local.is_finite()
-	_watched_mag.update(self, show_it, _support_world() if show_it else Vector3.ZERO, _holder.global_transform if show_it else Transform3D(), _art)
-
-
-## Metres the gun must be pulled back for a wall [param hit] away from a ray that starts [param arm] behind the hand (INF for none).
-static func wall_pull(hit: float, gun_length: float, arm: float = WALL_ARM, margin: float = WALL_MARGIN, max_pull: float = 0.3) -> float:
-	if not is_finite(hit) or not is_finite(gun_length):
-		return 0.0
-	return clampf(arm + gun_length + margin - hit, 0.0, maxf(max_pull, 0.0))
-
-
-## Probes forward from behind the hand every [constant WALL_PROBE_EVERY] and eases toward the answer.
-func _advance_wall(delta: float) -> void:
-	_wall_clock += delta
-	if wall_response and _wall_clock >= WALL_PROBE_EVERY and _weapon != null and _weapon.visible and is_inside_tree():
-		_wall_clock = 0.0
-		# With no camera (a tool, a server) the probe always runs; else only where its answer can be seen.
-		var camera := get_viewport().get_camera_3d()
-		if camera == null or WallRay.wanted(camera, _holder.global_position, wall_probe_range, wall_probe_offscreen):
-			_wall_target = _probe_wall()
-	elif not wall_response or _weapon == null:
-		_wall_target = 0.0
-	_wall_amount = lerpf(_wall_amount, _wall_target, 1.0 - exp(-wall_rate * clampf(delta, 0.0, 0.25)))
-	if _wall_target == 0.0 and _wall_amount < 0.002:
-		_wall_amount = 0.0
-
-var _wall_ray := WallRay.new()
-
-
-func _probe_wall() -> float:
+## Hands this gun to [param native], state and all.
+func _make_slot(native: Object) -> void:
+	if _weapon == null or _art == null or not is_inside_tree():
+		_send_support(false)
+		return
 	var person := _person()
-	var facing: Node3D = person if person is Node3D else self
-	var hand := _holder.global_position
-	var length := hand.distance_to(muzzle_transform().origin)
-	var body := _carrier_body()
-	var rid := (body as CollisionObject3D).get_rid() if body is CollisionObject3D else RID()
-	var hit := _wall_ray.hit_distance(get_world_3d(), -facing.global_basis.z, hand, length, wall_mask, rid)
-	return 0.0 if hit < 0.0 else wall_pull(hit, length, WALL_ARM, WALL_MARGIN, wall_max_pull)
+	var two := _support_local.is_finite() and person != null and person.has_method(&"set_support_grip")
+	two = two and (_art.hands == 2 or (_art.hands == 0 and art_provider.pose_two_handed(_art.pose)))
+	if not two:
+		_send_support(false)
+	_show_in_hand(not (_action_hides and _action >= THROW_RELEASE and _action < THROW_BACK))
+	var state := PackedFloat64Array([
+		_action, _action_seconds, 1.0 if _action_hides else 0.0, _kick,
+		1.0 if _reloading else 0.0, _reload_blend, _reload_time, _reload_period,
+		1.0, 0.0, 0.0, 0.0,
+		_sprint, 1.0 if _sprint_was_on else 0.0,
+		1.0 if wall_response else 0.0, wall_rate, _wall_clock, _wall_target, _wall_amount,
+		THROW_RELEASE, THROW_BACK, 1.0,
+	])
+	# perf-lint: allow dynamic_call optional native class, once per change of gun, action or person
+	_slot = native.call(&"open", self, _holder, _weapon, person, null, two, _support_local if two else Vector3.ZERO, _support_sent)
+	_awake_by = native
+	native.call(&"set_free_hand", _slot, wall_tilt_per_m, _wall_amount, _wall_was)  # perf-lint: allow dynamic_call as above
+	if person != null:
+		native.call(&"set_polled", _slot)  # perf-lint: allow dynamic_call as above
+	WorldTicks.make_carry(native, _slot, _art, _rest(), art_provider.sprint_world(_art.pose))
+	native.call(&"set_state", _slot, state, WorldTicks.make_key_rows(_action_keys))  # perf-lint: allow dynamic_call as above
+	if wall_response:
+		WorldTicks.make_wall(native, _slot, self, person, _carrier_body() as CollisionObject3D,
+			_weapon.global_transform.affine_inverse() * muzzle_transform().origin)
+	if _reloading or _reload_blend > 0.0:
+		var magazine := _watched_mag.update(self, _art)
+		if magazine != null:
+			native.call(&"set_spare", _slot, magazine, _watched_mag.size)  # perf-lint: allow dynamic_call as above
+	else:
+		_watched_mag.hide()
+
+
+## Brings the library's state of this gun back here; answers how far the reload is blended in.
+func _load_state() -> float:
+	if _slot < 0:
+		return _reload_blend
+	var row: PackedFloat64Array = _awake_by.call(&"state", _slot)  # perf-lint: allow dynamic_call optional native class, on a change or a question
+	if row.size() < 22:
+		return _reload_blend
+	_action = row[0]
+	_kick = row[3]
+	_reload_blend = row[5]
+	_reload_time = row[6]
+	_sprint = row[12]
+	_sprint_was_on = row[13] > 0.0
+	_wall_clock = row[16]
+	_wall_target = row[17]
+	_wall_amount = row[18]
+	_wall_was = _wall_amount > 0.0
+	_support_sent = _awake_by.call(&"support_sent", _slot)  # perf-lint: allow dynamic_call as above
+	return _reload_blend
 
 
 ## The pull-back now, for a suite and a tool.
 func wall_amount() -> float:
+	_load_state()
 	return _wall_amount
 
 
@@ -597,48 +647,6 @@ func _rest() -> Transform3D:
 		return Transform3D.IDENTITY
 	var rest := _art.world_transform()
 	return Transform3D(rest.basis.scaled(Vector3.ONE * art_provider.pose_world_factor(_art.pose)), rest.origin)
-
-
-## The sprint carry at the current blend: [offset, rotation basis], in the hand's frame, about the grip.
-func _sprint_carry() -> Array:
-	if _art == null or _sprint <= 0.0:
-		return [Vector3.ZERO, Basis.IDENTITY]
-	var base := art_provider.sprint_world(_art.pose)
-	var offset: Vector3 = _art.sprint_world_offset if _art.sprint_world_offset.is_finite() else base[0]
-	var degrees: Vector3 = _art.sprint_world_rotation if _art.sprint_world_rotation.is_finite() else base[1]
-	degrees *= _sprint
-	return [offset * _sprint, Basis.from_euler(Vector3(deg_to_rad(degrees.x), deg_to_rad(degrees.y), deg_to_rad(degrees.z)))]
-
-
-## Reads the person's sprint blend and tells it where the support hand goes: every frame, because the holder moves.
-func _follow_person() -> void:
-	var person := _person()
-	if person == null:
-		_sprint = 0.0
-		return
-	var blend: Variant = person.get(&"sprint_blend")
-	_sprint = clampf(float(blend), 0.0, 1.0) if blend != null else 0.0
-	if not person.has_method(&"set_support_grip"):
-		return
-	var two := _art != null and _weapon != null and visible and _weapon.visible and _support_local.is_finite() \
-		and (_art.hands == 2 or (_art.hands == 0 and art_provider.pose_two_handed(_art.pose)))
-	if two:
-		person.call(&"set_support_grip", _support_world())
-		_support_sent = true
-	else:
-		_send_support(false)
-
-
-## The support hand's point in the world: on the fore-end, or on the reload's path (well, belt) while one shows.
-func _support_world() -> Vector3:
-	var fore := _holder.global_transform * _support_local
-	if _reload_blend <= 0.0:
-		return fore
-	var well := _holder.global_transform * (_support_local * 0.45)
-	var belt := well + Vector3.DOWN * 0.28
-	var at: Vector3 = ZeeWeaponPose.sample_keys(RELOAD_SUPPORT_KEYS, reload_fraction())[0]
-	var path := fore.lerp(well, clampf(at.x, 0.0, 1.0)).lerp(belt, clampf(at.y, 0.0, 1.0))
-	return fore.lerp(path, smoothstep(0.0, 1.0, _reload_blend))
 
 
 func _send_support(_on: bool) -> void:
@@ -659,7 +667,7 @@ func _support_point_for(art: ZeeWeaponArt) -> Vector3:
 		return Vector3.INF
 	var box := AABB()
 	var seeded := false
-	for mi in _meshes(_weapon):
+	for mi in HandReach.meshes(_weapon):
 		if mi.mesh == null:
 			continue
 		var to_holder := Transform3D.IDENTITY
@@ -755,20 +763,8 @@ func _apply_shadows() -> void:
 	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow \
 		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	for mesh in _meshes(self):
+	for mesh in HandReach.meshes(self):
 		mesh.cast_shadow = mode
-
-
-func _meshes(node: Node) -> Array[MeshInstance3D]:
-	var out: Array[MeshInstance3D] = []
-
-	if node is MeshInstance3D:
-		out.append(node)
-
-	for child in node.get_children():
-		out.append_array(_meshes(child))
-
-	return out
 
 
 func _clear_models() -> void:
@@ -789,6 +785,7 @@ func _clear_models() -> void:
 
 
 func describe() -> Dictionary:
+	_load_state()
 	return {
 		"equipped": String(_id),
 		"has_model": _weapon != null,

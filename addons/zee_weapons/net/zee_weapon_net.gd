@@ -65,6 +65,8 @@ const KIND_SPAWN := 3
 const KIND_BEAM := 4
 const KIND_THROW := 5
 
+static var _pull: Object = GSNativeHooks.make(&"GSSimWeaponPull", "a rig's weapon is not sent")
+
 
 ## The fields this adds, on top of [method GSWeaponNetSync.specs].
 static func specs() -> Array[Dictionary]:
@@ -157,29 +159,8 @@ static func estimated_bits() -> int:
 ##
 ## Call it on the authority, once per tick, after the arsenal has simulated.
 static func pull(rig: Object, target: Object) -> void:
-	if rig == null or target == null:
-		return
-
-	var arsenal: Variant = rig.get("arsenal")
-
-	if arsenal is GSWeaponArsenal:
-		GSWeaponNetSync.pull(arsenal, target)
-		target.set(&"net_reloading", (arsenal as GSWeaponArsenal).is_reloading())
-		target.set(&"net_switching", (arsenal as GSWeaponArsenal).is_switching())
-
-	target.set(&"net_fire_seq", int(rig.get("fire_seq")) % FIRE_SEQ_WRAP)
-	target.set(&"net_fire_kind", int(rig.get("fire_kind")))
-	target.set(&"net_charge", roundi(clampf(float(rig.get("charge_shown")), 0.0, 1.0) * CHARGE_MAX))
-
-	# Held states: only when the target declares them; a rig without them reads as nothing held.
-	if &"net_guard" in target:
-		target.set(&"net_guard", rig.get("guarding") == true)
-	if &"net_draw" in target:
-		var draw: Variant = rig.get("draw_shown")
-		target.set(&"net_draw", roundi(clampf(float(draw if draw != null else 0.0), 0.0, 1.0) * DRAW_MAX))
-	if &"net_swing_style" in target:
-		var style: Variant = rig.get("swing_style")
-		target.set(&"net_swing_style", clampi(int(style if style != null else 0), 0, (1 << SWING_STYLE_BITS) - 1))
+	if _pull != null:
+		_pull.call(&"rig", rig, target)  # perf-lint: allow dynamic_call one native call does the whole step
 
 
 # --- Receiving --------------------------------------------------------------
@@ -191,12 +172,7 @@ static func pull(rig: Object, target: Object) -> void:
 ## as "nothing happened" makes a weapon go silent for one snapshot out of every sixteen —
 ## a stutter that is maddening to track down and trivially avoided here.
 static func uses_between(previous: int, now: int) -> int:
-	var delta := (now - previous) % FIRE_SEQ_WRAP
-
-	if delta < 0:
-		delta += FIRE_SEQ_WRAP
-
-	return delta
+	return _pull.call(&"uses_between", previous, now) if _pull != null else 0  # perf-lint: allow dynamic_call one native sum
 
 
 ## Plays whatever a snapshot says happened, on a watcher's copy of somebody's weapon.
@@ -209,37 +185,9 @@ static func uses_between(previous: int, now: int) -> int:
 static func apply(
 	source: Object, world_model: ZeeWorldModel, previous_seq: int
 ) -> Dictionary:
-	if source == null:
+	if _pull == null:
 		return {"seq": previous_seq, "fired": 0, "kind": KIND_NONE}
-
-	var seq := int(source.get(&"net_fire_seq"))
-	var kind := int(source.get(&"net_fire_kind"))
-	var fired := uses_between(previous_seq, seq)
-
-	if world_model != null:
-		world_model.on_switching(bool(source.get(&"net_switching")))
-		world_model.on_reloading(source.get(&"net_reloading") == true)
-
-		if &"net_charge" in source:
-			# Before on_fired, so the world model still knows the draw the shot released.
-			world_model.on_charge(float(int(source.get(&"net_charge"))) / CHARGE_MAX)
-
-		if &"net_guard" in source or &"net_draw" in source or &"net_swing_style" in source:
-			var swing: int = int(source.get(&"net_swing_style")) if &"net_swing_style" in source else SWING_NONE
-			var draw: int = int(source.get(&"net_draw")) if &"net_draw" in source else 0
-			var guard: bool = &"net_guard" in source and source.get(&"net_guard") == true
-			world_model.on_held(guard, float(draw) / DRAW_MAX, swing)
-
-		if &"net_fitted" in source:
-			world_model.on_fitted(int(source.get(&"net_fitted")))
-
-		# One kick however many shots arrived in the snapshot. Playing one per shot
-		# would put a burst's worth of recoil into a single frame, which reads as the
-		# weapon jumping rather than as firing.
-		if fired > 0:
-			world_model.on_fired(_recoil_for(kind), kind)
-
-	return {"seq": seq, "fired": fired, "kind": kind}
+	return _pull.call(&"watch", source, world_model, previous_seq, false, CHARGE_MAX, DRAW_MAX)  # perf-lint: allow dynamic_call one native call plays the whole snapshot
 
 
 ## Which of gs-weapon's outcome kinds a number means, and back.
@@ -289,18 +237,6 @@ static func kind_name(number: int) -> StringName:
 ## Approximate on purpose: the real recoil is on the outcome, and the outcome does not
 ## travel. Sending it would be two more floats per carrier per tick to make a watcher's
 ## weapon move by an amount they cannot measure.
-static func _recoil_for(kind: int) -> Vector2:
-	match kind:
-		KIND_SWING:
-			return Vector2(1.2, 0.0)
-		KIND_SPAWN, KIND_THROW:
-			return Vector2(2.0, 0.0)
-		KIND_BEAM:
-			return Vector2(0.05, 0.0)
-		_:
-			return Vector2(0.6, 0.1)
-
-
 static func describe(source: Object) -> Dictionary:
 	if source == null:
 		return {}

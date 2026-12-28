@@ -4,34 +4,38 @@ extends "res://examples/selftest/sections_reload.gd"
 
 
 func _wall_obstruction_maths() -> void:
-	_check("obstruction maths: no hit is 0", ZeeWallSlam.obstruction(0.45, INF) == 0.0)
-	_check("a hit past the muzzle and margin is 0", ZeeWallSlam.obstruction(0.45, 0.6) == 0.0)
-	_check("a hit short of the muzzle is positive", ZeeWallSlam.obstruction(0.45, 0.3) > 0.1)
-	_check("the retract is capped", ZeeWallSlam.obstruction(0.9, 0.0) == 0.34)
-	_check("world model: no wall is no pull", ZeeWorldModel.wall_pull(INF, 0.8) == 0.0)
-	_check("world model: a wall past the gun is no pull", ZeeWorldModel.wall_pull(1.5, 0.8) == 0.0)
-	_check("world model: a wall inside the gun pulls it back by the overlap", is_equal_approx(ZeeWorldModel.wall_pull(1.0, 0.8), 0.29))
-	_check("world model: the pull is capped", ZeeWorldModel.wall_pull(0.0, 0.8, 0.45, 0.04, 0.3) == 0.3)
 	_check("the reach is the drawn distance over the drawn scale", is_equal_approx(ZeeWallSlam.reach_of(1.0, 2.0, 1.0), 0.5))
+
+
+## One settle of gs-sim's spring from a hit row: depth, normal, then the depths up, down, left and right of the muzzle.
+func _slam_settle(slam: ZeeWallSlam, hit: PackedFloat64Array, speed: float, frames: int, to_muzzle := Vector3(0.0, 0.0, -1.0), lean := 1.0) -> float:
+	var peak := 0.0
+	for i in range(frames):
+		slam.state = ZeeWallSlam.spring.settle(slam.state, hit, Transform3D.IDENTITY, to_muzzle,
+			PackedFloat64Array([1.0, speed, 0.0, 1.0, 0.34, lean, 160.0, 20.0, 10.0, 1.0 / 60.0]))
+		peak = maxf(peak, slam.amount)
+	return peak
+
+
+## Where that spring holds a gun at rest, [param guard] being how far aiming or sprinting takes the push off.
+func _slam_carry(slam: ZeeWallSlam, guard := 0.0) -> Transform3D:
+	return ZeeWallSlam.spring.carry(slam.state, PackedFloat64Array([1.0, 1.0, 1.0, 0.6, guard, 1.0, 1.0]), Transform3D.IDENTITY, Vector3.ZERO)
 
 
 func _wall_slam_response() -> void:
 	# The response: a spring that settles, direction by approach speed, and nothing while aimed.
 	var slam := ZeeWallSlam.new()
-	var peak := 0.0
-	for i in range(120):
-		slam.step(0.2, 1.0 / 60.0)
-		peak = maxf(peak, slam.amount)
+	var peak := _slam_settle(slam, PackedFloat64Array([0.2, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 0.0, 120)
 	_check("the spring settles on its target with little overshoot (%.4f, peak %.4f)" % [slam.amount, peak],
 		absf(slam.amount - 0.2) < 0.002 and peak < 0.24)
-	slam.aim_at(Vector3(0.6, 0.0, 0.8), 0.0)
-	var slow := slam.offset(1.0, 1.0)
-	slam.aim_at(Vector3(0.0, 0.0, 1.0), 8.0)
-	var fast := slam.offset(1.0, 1.0)
+	_slam_settle(slam, PackedFloat64Array([0.2, 0.6, 0.0, 0.8, 0.0, 0.0, 0.0, 0.0]), 0.0, 120)
+	var slow := _slam_carry(slam)
+	_slam_settle(slam, PackedFloat64Array([0.2, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0]), 8.0, 120)
+	var fast := _slam_carry(slam)
 	_check("a slow angled approach nudges up and sideways (%s)" % str(slow.origin), slow.origin.y > 0.01 and absf(slow.origin.x) > 0.01)
 	_check("a fast head-on sprint pushes back harder with no nudge (%.3f vs %.3f)" % [fast.origin.z, slow.origin.z],
 		fast.origin.z > slow.origin.z and absf(fast.origin.x) < 0.001 and fast.origin.y < 0.001)
-	var aimed := slam.offset(1.0, 1.0, 1.0, 0.6, 1.0)
+	var aimed := _slam_carry(slam, 1.0)
 	_check("fully aimed the gun is not moved off the sight line", aimed.origin.is_zero_approx() and aimed.basis.is_equal_approx(Basis.IDENTITY))
 
 
@@ -145,7 +149,6 @@ func _wall_slam() -> void:
 	await _wall_slam_person(view, surface)
 
 	_wall_obstruction_maths()
-	_world_wall_probe_cull(camera)
 
 	await _wall_slam_floor(view, camera, wall)
 
@@ -153,15 +156,6 @@ func _wall_slam() -> void:
 	camera.queue_free()
 	wall.queue_free()
 	_end()
-
-
-## The world model's wall probe runs only where its answer can be seen: near the camera and in its view.
-func _world_wall_probe_cull(camera: Camera3D) -> void:
-	_check("world model: a near hand in view is probed", ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, -5.0), 25.0, false))
-	_check("world model: a hand past the range is not", not ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, -40.0), 25.0, false))
-	_check("world model: range 0 probes at any distance", ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, -400.0), 0.0, false))
-	_check("world model: a hand behind the camera is not probed", not ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, 5.0), 25.0, false))
-	_check("world model: wall_probe_offscreen probes behind too", ZeeWorldModel.WallRay.wanted(camera, Vector3(0.0, 0.0, 5.0), 25.0, true))
 
 
 ## A floor under a low eye (crouch, slide) is not an obstacle unless the view looks down at it.
@@ -199,16 +193,16 @@ func _near_plane() -> void:
 	for i in range(30):
 		view.advance(1.0 / 60.0)
 	var floor_m := camera.near + ZeeViewModel.NEAR_CLEAR
-	var rest: float = view._arms.nearest_hand_depth(camera.global_transform)
+	var rest: float = view._wall_view.hand_depth(view)
 	_check("hands at rest are clear of the near plane (%.3f m past it)" % (rest - camera.near), rest >= floor_m)
 	view._animated.global_position += camera.global_basis.z * (rest - camera.near + 0.04)
-	var pressed: float = view._arms.nearest_hand_depth(camera.global_transform)
+	var pressed: float = view._wall_view.hand_depth(view)
 	_check("a hand pressed to the lens is through it (%.3f m)" % pressed, pressed < camera.near)
-	view._keep_off_near_plane()
-	var after: float = view._arms.nearest_hand_depth(camera.global_transform)
+	view._wall_view.keep_hands_clear(view)
+	var after: float = view._wall_view.hand_depth(view)
 	_check("it is slid back past the near plane and margin (%.3f m)" % after, after >= floor_m - 0.0001)
 	var again := view._animated.global_position
-	view._keep_off_near_plane()
+	view._wall_view.keep_hands_clear(view)
 	_check("and a model already clear is left where it is", view._animated.global_position.is_equal_approx(again))
 	_end()
 
@@ -271,16 +265,15 @@ func _wall_lean() -> void:
 	var on_left := view.wall_lean()
 	_check("a wall on the right turns the barrel left, on the left right (%.2f / %.2f)" % [on_right.x, on_left.x], on_right.x > on_left.x + 0.4 and on_right.x > 0.0 and on_left.x < 0.0)
 	var slam := ZeeWallSlam.new()
-	slam.amount = 0.2
-	slam.set_lean({"up": 0.3, "down": 0.0, "left": 0.0, "right": 0.2}, Vector2(0.1, -0.1))
-	for i in range(60):
-		slam.step(0.2, 1.0 / 60.0)
-	var aimed := slam.offset(1.0, 1.0, 1.0, 0.6, 1.0)
+	var corner := PackedFloat64Array([0.2, 0.0, 0.0, 1.0, 0.3, 0.0, 0.0, 0.2])
+	var low_right := Vector3(0.1, -0.1, -1.0)
+	_slam_settle(slam, corner, 0.0, 60, low_right)
+	var aimed := _slam_carry(slam, 1.0)
 	_check("fully aimed the lean moves nothing", aimed.origin.is_zero_approx() and aimed.basis.is_equal_approx(Basis.IDENTITY))
-	var hip := slam.offset(1.0, 1.0)
+	var hip := _slam_carry(slam)
 	_check("a lean toward up-left on the right shows as a dip and a left turn (%s)" % str(slam.lean), slam.lean.y < 0.0 and slam.lean.x > 0.0 and hip.basis != Basis.IDENTITY)
-	slam.set_lean({"up": 0.3, "down": 0.0, "left": 0.0, "right": 0.2}, Vector2(0.1, -0.1), 0.0)
-	_check("lean 0 keeps the plain tilt up", slam.offset(1.0, 1.0).basis.get_euler().x > 0.0)
+	_slam_settle(slam, corner, 0.0, 60, low_right, 0.0)
+	_check("lean 0 keeps the plain tilt up", _slam_carry(slam).basis.get_euler().x > 0.0)
 	camera.queue_free()
 	wall.queue_free()
 	_end()
@@ -297,20 +290,20 @@ func _wall_barrel_tilt(rig: ZeeWeaponRig, ctx: GSWeaponContext, art: ZeeWeaponAr
 	via_extra.origin = ctx.origin
 	via_extra.direction = Vector3.FORWARD
 	via_extra.extra[&"strafe"] = 4.0
-	rig._aim_along_wall_barrel(via_extra)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, via_extra, true)
 	var via_arg := Basis.looking_at(Vector3.FORWARD) * (strafing * Vector3.FORWARD)
 	_check("a server hands the strafe in the context and gets the same shot", via_extra.direction.is_equal_approx(via_arg.normalized()))
 	rig.drive_view(Vector2.ZERO, 0.0, true, false, 4.0)
 	var via_drive := GSWeaponContext.new()
 	via_drive.origin = ctx.origin
 	via_drive.direction = Vector3.FORWARD
-	rig._aim_along_wall_barrel(via_drive)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, via_drive, true)
 	_check("the strafe given to drive_view is the strafe the shot tilts with", via_drive.direction.is_equal_approx(via_extra.direction))
 	rig.drive_view(Vector2.ZERO, 0.0, true, false, 0.0)
 	_check("aimed fully the barrel stays on the sight line", rig.wall_barrel(ctx.origin, Vector3.FORWARD, art, 0.0, 1.0).is_equal_approx(Basis.IDENTITY))
 	rig.ads_rules.set_def_row(art.id, {"wall_shot": false})
 	ctx.direction = Vector3.FORWARD
-	rig._aim_along_wall_barrel(ctx)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, ctx, true)
 	_check("a profile with wall_shot off keeps the crosshair line", ctx.direction.is_equal_approx(Vector3.FORWARD))
 
 
@@ -346,7 +339,7 @@ func _wall_barrel() -> void:
 	wall.position = Vector3(0, 1, -(reach * 4.0))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	rig._aim_along_wall_barrel(ctx)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, ctx, true)
 	_check("open air leaves the shot on the crosshair line", ctx.direction.is_equal_approx(Vector3.FORWARD))
 	var tips := []
 	for f in [0.8, 0.5, 0.3]:
@@ -354,7 +347,7 @@ func _wall_barrel() -> void:
 		await get_tree().physics_frame
 		await get_tree().physics_frame
 		ctx.direction = Vector3.FORWARD
-		rig._aim_along_wall_barrel(ctx)
+		ZeeWeaponRig._turn.aim_along_wall_barrel(rig, ctx, true)
 		tips.append(ctx.direction)
 	_check("a wall inside the reach lifts the shot above the crosshair (%.3f)" % tips[1].y, tips[1].y > 0.01)
 	_check("a closer wall lifts it more (%.3f -> %.3f)" % [tips[0].y, tips[2].y], tips[2].y > tips[0].y)
@@ -363,8 +356,8 @@ func _wall_barrel() -> void:
 	var again := GSWeaponContext.new()
 	again.origin = ctx.origin
 	again.direction = Vector3.FORWARD
-	rig._aim_along_wall_barrel(ctx)
-	rig._aim_along_wall_barrel(again)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, ctx, true)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, again, true)
 	_check("the same state gives the same shot, so a client and a server agree", ctx.direction.is_equal_approx(again.direction))
 	_wall_barrel_tilt(rig, ctx, art)
 	var running := GSWeaponContext.new()
@@ -374,7 +367,7 @@ func _wall_barrel() -> void:
 	wall.position = Vector3(0, 1, -(reach * 0.3 + 0.5))
 	await get_tree().physics_frame
 	await get_tree().physics_frame
-	rig._aim_along_wall_barrel(running)
+	ZeeWeaponRig._turn.aim_along_wall_barrel(rig, running, true)
 	_check("a sprinting shot is not turned by the wall, like the drawn gun", running.direction.is_equal_approx(Vector3.FORWARD))
 	wall.position = Vector3.ZERO
 	carrier.queue_free()

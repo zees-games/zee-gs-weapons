@@ -21,8 +21,13 @@ const GUN := {
 	&"settle": [Vector3(0.0, -0.004, 0.02), Vector3(-2.0, 2.0, 0.0)],
 }
 
-## A prop's height above the hand that carries it, so it reads as held between the fingers.
-const CARRY := Vector3(0.0, 0.035, 0.0)
+## GameSpice Sim's number for each segment mode (gs-sim `gs_sim_hold::reload_seq`).
+const MODES := {"hand": 1.0, "rhand": 2.0, "at": 3.0, "fall": 8.0, "eject": 10.0}
+## Where `GSSimReloadSequence.frame` puts the hands and the gun's own magazine.
+const LEFT := 0
+const RIGHT := 3
+const OWN_OUT := 10
+const ANSWER := 13
 ## Gun length per style the parts are sized for; a model drawn at another size scales them with it.
 const REAL_LENGTH := {&"pistol": 0.22, &"revolver": 0.28, &"magazine": 0.85, &"cell": 0.8, &"tube": 1.0, &"bolt": 1.1, &"belt": 1.1, &"launcher": 0.75}
 ## Which part each style reloads with.
@@ -46,6 +51,9 @@ var own_out: Array = []
 var _anchors: Dictionary = {}
 var _grip := Vector3.ZERO
 var _spec: Dictionary = {}
+
+## The composed reload in GameSpice Sim (`GSSimReloadSequence`), which answers every frame of it; null before `compose`.
+var _native: RefCounted = null
 
 
 ## The style a row names, else the one its art implies; "generic" only for an art with nothing to say.
@@ -337,6 +345,60 @@ func _finish() -> void:
 			s[1] = clampf(float(s[1]) / total, 0.0, 1.0)
 	if own_out.size() == 2:
 		own_out = [float(own_out[0]) / total, float(own_out[1]) / total]
+	_send()
+
+
+func _send() -> void:
+	_native = GSNativeHooks.make(&"GSSimReloadSequence", "a reload moves neither the hands nor what they carry")
+	if _native == null:
+		return
+	var out := own_out.size() == 2
+	var right: Vector3 = _anchors.get(&"right", Vector3.RIGHT)
+	var head := PackedFloat64Array([
+		float(style == &"bolt"), float(style in [&"magazine", &"pistol", &"cell"]),
+		float(out), float(own_out[0]) if out else 0.0, float(own_out[1]) if out else 0.0,
+		0.0, 0.0, 0.0,
+		_grip.x, _grip.y, _grip.z, right.x, right.y, right.z,
+		1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0,
+		0.0, 0.0, 0.0, 0.0,
+	])
+	var parts := PackedFloat64Array()
+	var segments := PackedFloat64Array()
+	for k in props.size():
+		parts.append_array([0.0, 1.0])
+		for s: Array in props[k].segments:
+			var a: Vector3 = s[3]
+			segments.append_array([
+				k, float(s[0]), float(s[1]), MODES[str(s[2])], a.x, a.y, a.z, float(int(s[4])),
+				0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0,
+			])
+	var none := PackedFloat64Array()
+	if not _native.set_rows(head, none, key_rows(left_keys), key_rows(right_keys), none, parts, segments):
+		push_error("zee-gs-weapons: GameSpice Sim refused the reload of style %s" % style)
+
+
+## Hand keys as GameSpice Sim reads them: seven floats each, the time, the place and the turn.
+static func key_rows(keys: Array) -> PackedFloat64Array:
+	var rows := PackedFloat64Array()
+	for key: Array in keys:
+		var at: Vector3 = key[1]
+		var turn: Vector3 = key[2]
+		rows.append_array([float(key[0]), at.x, at.y, at.z, turn.x, turn.y, turn.z])
+	return rows
+
+
+## Everything the reload answers at [param f], by the offsets above; zeros without a composed reload.
+func answer(f: float) -> PackedFloat64Array:
+	if _native != null:
+		return _native.frame(f)
+	var zeros := PackedFloat64Array()
+	zeros.resize(ANSWER)
+	return zeros
+
+
+## GameSpice Sim's composed reload, which the view model draws in one call a frame.
+func native_sequence() -> RefCounted:
+	return _native
 
 
 func _phase(name: StringName) -> Dictionary:
@@ -366,12 +428,14 @@ func _mid(name: StringName) -> float:
 
 ## The support hand at [param f], in Aim space.
 func left_hand(f: float) -> Vector3:
-	return ZeeWeaponPose.sample_keys(left_keys, f)[0]
+	var a := answer(f)
+	return Vector3(a[LEFT], a[LEFT + 1], a[LEFT + 2])
 
 
 ## The firing hand's offset from its grip at [param f].
 func right_offset(f: float) -> Vector3:
-	return ZeeWeaponPose.sample_keys(right_keys, f)[0]
+	var a := answer(f)
+	return Vector3(a[RIGHT], a[RIGHT + 1], a[RIGHT + 2])
 
 
 ## The phase playing at [param f], or an empty name outside the reload.
@@ -382,44 +446,22 @@ func phase_at(f: float) -> StringName:
 	return &""
 
 
-## Every prop at [param f]: [{part, index, shown, at (Aim space), turn (degrees)}], one entry per track.
+## Every prop at [param f]: [{part, index, shown, at (Aim space)}], one entry per track.
 func props_at(f: float) -> Array:
 	var out: Array = []
-	var right: Vector3 = _anchors.get(&"right", Vector3.RIGHT)
-	for k in props.size():
-		var prop: Dictionary = props[k]
-		var entry := {"part": prop.part, "index": k, "shown": false, "at": Vector3.ZERO, "turn": Vector3.ZERO}
-		for s: Array in prop.segments:
-			var t0 := float(s[0])
-			var t1 := float(s[1])
-			if f < t0 or f >= t1 or t1 <= t0:
-				continue
-			var u := (f - t0) / (t1 - t0)
-			var a: Vector3 = s[3]
-			entry.shown = true
-			match str(s[2]):
-				"hand":
-					entry.at = left_hand(f) + CARRY
-				"rhand":
-					entry.at = _grip + right_offset(f) + CARRY
-				"at":
-					entry.at = a
-				"fall":
-					entry.at = a + Vector3(0.0, -0.45 * u * u - 0.03 * u, 0.03 * u)
-					entry.turn = Vector3(-40.0 * u, 0.0, 12.0 * u)
-				"eject":
-					var i := int(s[4])
-					var spread := float(i % 3 - 1) * 0.015
-					entry.at = a + right * (0.10 * u + spread) + Vector3(0.0, 0.07 * u - 0.40 * u * u, 0.02 * u + spread)
-					entry.turn = Vector3(0.0, 300.0 * u, 540.0 * u + 37.0 * i)
-			break
-		out.append(entry)
+	if _native == null:
+		return out
+	var placed: Array = _native.place(f, Transform3D.IDENTITY, 1.0, false, Transform3D.IDENTITY)
+	for k in placed.size():
+		var shown := placed[k] is Transform3D
+		var at: Vector3 = (placed[k] as Transform3D).origin if shown else Vector3.ZERO
+		out.append({"part": props[k].part, "index": k, "shown": shown, "at": at})
 	return out
 
 
 ## True while the gun's own magazine is out of it.
 func own_magazine_out(f: float) -> bool:
-	return own_out.size() == 2 and f >= float(own_out[0]) and f < float(own_out[1])
+	return answer(f)[OWN_OUT] != 0.0
 
 
 func describe() -> Dictionary:
