@@ -12,7 +12,7 @@ The weapons plug into [gs-weapon](https://github.com/gamespice-platform/weapon) 
 
 The pack has its own headless test suite, but little of it has been in front of real players. Please report anything you run into.
 
-![the whole pack](https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/rack.png)
+![Studio renders of the pack's weapons](https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/pack.webp)
 
 | Slot | Weapons |
 | --- | --- |
@@ -30,10 +30,10 @@ Every blaster can also bash with the alt-fire button. Weapons differ in how they
 |  | [Fists](#fists) | Melee | 22 | one swing every 0.5 s |
 | <a href="#knife"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/knife_thumb.webp" width="160" alt="Knife"></a> | [Knife](#knife) | Melee | 45 | one swing every 0.41 s |
 | <a href="#shiv"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/shiv_thumb.webp" width="160" alt="Shiv"></a> | [Shiv](#shiv) | Melee | 34 | one swing every 0.31 s |
-| <a href="#hatchet"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/hatchet_thumb.webp" width="160" alt="Hatchet"></a> | [Hatchet](#hatchet) | Melee | 62 | one swing every 0.75 s |
-| <a href="#mallet"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/mallet_thumb.webp" width="160" alt="Mallet"></a> | [Mallet](#mallet) | Melee | 85 | one swing every 1.09 s |
-| <a href="#pickaxe"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/pickaxe_thumb.webp" width="160" alt="Pickaxe"></a> | [Pickaxe](#pickaxe) | Melee | 68 | one swing every 0.86 s |
-| <a href="#spade"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/spade_thumb.webp" width="160" alt="Spade"></a> | [Spade](#spade) | Melee | 56 | one swing every 0.7 s |
+|  | [Hatchet](#hatchet) | Melee | 62 | one swing every 0.75 s |
+|  | [Mallet](#mallet) | Melee | 85 | one swing every 1.09 s |
+|  | [Pickaxe](#pickaxe) | Melee | 68 | one swing every 0.86 s |
+|  | [Spade](#spade) | Melee | 56 | one swing every 0.7 s |
 | <a href="#dart-pistol"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/pistol_thumb.webp" width="160" alt="Dart Pistol"></a> | [Dart Pistol](#dart-pistol) | Pistol | 20 | one shot every 0.16 s |
 | <a href="#revolver"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/revolver_thumb.webp" width="160" alt="Revolver"></a> | [Revolver](#revolver) | Pistol | 46 | one shot every 0.42 s |
 | <a href="#machine-pistol"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/machine_pistol_thumb.webp" width="160" alt="Machine Pistol"></a> | [Machine Pistol](#machine-pistol) | Pistol | 13 | 960 rpm |
@@ -51,7 +51,7 @@ Every blaster can also bash with the alt-fire button. Weapons differ in how they
 | <a href="#minigun"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/minigun_thumb.webp" width="160" alt="Minigun"></a> | [Minigun](#minigun) | Heavy | 11 | 1280 rpm |
 | <a href="#launcher"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/launcher_thumb.webp" width="160" alt="Launcher"></a> | [Launcher](#launcher) | Launcher | 32 | one shot every 0.86 s |
 | <a href="#beamer"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/beamer_thumb.webp" width="160" alt="Beamer"></a> | [Beamer](#beamer) | Energy | 9 | 960 rpm |
-| <a href="#charge-rifle"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/charge_rifle_thumb.webp" width="160" alt="Charge Rifle"></a> | [Charge Rifle](#charge-rifle) | Energy | 105 | one shot every 0.67 s |
+|  | [Charge Rifle](#charge-rifle) | Energy | 105 | one shot every 0.67 s |
 | <a href="#frag-grenade"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/frag_thumb.webp" width="160" alt="Frag Grenade"></a> | [Frag Grenade](#frag-grenade) | Grenade | 115 splash | one throw every 1 s |
 | <a href="#sticky-charge"><img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/sticky_thumb.webp" width="160" alt="Sticky Charge"></a> | [Sticky Charge](#sticky-charge) | Grenade | 135 splash | one throw every 1 s |
 
@@ -236,9 +236,7 @@ In the range: WASD to move, mouse to look, left click to fire, right click to ba
 
 ### Hatchet
 
-<img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/hatchet.webp" width="1280" alt="Hatchet, studio render">
-
-**Melee** `hatchet`. A slower chop that lands hard. Two hits finish most fights at close range.
+**Melee** `hatchet`. A slower chop that lands hard. Two hits finish most fights at close range. No picture yet, because the model currently renders with a missing (magenta) texture.
 
 | Default | |
 | --- | --- |
@@ -254,9 +252,7 @@ In the range: WASD to move, mouse to look, left click to fire, right click to ba
 
 ### Mallet
 
-<img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/mallet.webp" width="1280" alt="Mallet, studio render">
-
-**Melee** `mallet`. The heaviest hit in the melee slot. Slow to draw and slow to swing, with a wide arc that is hard to dodge.
+**Melee** `mallet`. The heaviest hit in the melee slot. Slow to draw and slow to swing, with a wide arc that is hard to dodge. No picture yet, because the model currently renders with a missing (magenta) texture.
 
 | Default | |
 | --- | --- |
@@ -272,9 +268,7 @@ In the range: WASD to move, mouse to look, left click to fire, right click to ba
 
 ### Pickaxe
 
-<img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/pickaxe.webp" width="1280" alt="Pickaxe, studio render">
-
-**Melee** `pickaxe`. The longest reach of the melee weapons, with a narrow arc. It rewards a precise swing from just out of range.
+**Melee** `pickaxe`. The longest reach of the melee weapons, with a narrow arc. It rewards a precise swing from just out of range. No picture yet, because the model currently renders with a missing (magenta) texture.
 
 | Default | |
 | --- | --- |
@@ -290,9 +284,7 @@ In the range: WASD to move, mouse to look, left click to fire, right click to ba
 
 ### Spade
 
-<img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/spade.webp" width="1280" alt="Spade, studio render">
-
-**Melee** `spade`. A wide, sweeping swing with good reach. Forgiving to aim when the target is moving.
+**Melee** `spade`. A wide, sweeping swing with good reach. Forgiving to aim when the target is moving. No picture yet, because the model currently renders with a missing (magenta) texture.
 
 | Default | |
 | --- | --- |
@@ -674,9 +666,7 @@ In the range: WASD to move, mouse to look, left click to fire, right click to ba
 
 ### Charge Rifle
 
-<img src="https://raw.githubusercontent.com/zees-games/zee-gs-weapons/main/docs/img/charge_rifle.webp" width="1280" alt="Charge Rifle, studio render">
-
-**Energy** `charge_rifle`. Hold to charge and release for a hit that crosses the map. A quick tap fires at a third of the damage.
+**Energy** `charge_rifle`. Hold to charge and release for a hit that crosses the map. A quick tap fires at a third of the damage. No picture yet, because the model currently renders with a missing (magenta) texture.
 
 | Default | |
 | --- | --- |

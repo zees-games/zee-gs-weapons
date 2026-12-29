@@ -1,11 +1,11 @@
 # Words for the generated parts of README.md (tools/gen_readme.py). Numbers never go here: every stat in the
 # README is read from weapons/<id>.tres and cfg/addons/zee_weapons/weapon/**/<id>.yml (ticks at 64 Hz).
 # order: the README order, by slot (missing ids are appended alphabetically). class: the summary's Class column.
-# no_image: ids with no model to render (fists are the bare hands).
+# no_image: ids with no picture: fists are the bare hands; the others render with a magenta (missing) texture.
 id_prefix: ""
 summary_before: "## What it adds to gs-weapon"
 weapons_before: "## Credits"
-no_image: [fists]
+no_image: [fists, hatchet, mallet, pickaxe, spade, charge_rifle]
 order: [fists, knife, shiv, hatchet, mallet, pickaxe, spade, pistol, revolver, machine_pistol, derringer,
   smg, carbine, rifle, bullpup, battle_rifle, burst_rifle, shotgun, drum_shotgun, marksman,
   sniper, minigun, launcher, beamer, charge_rifle, frag, sticky]
@@ -21,16 +21,16 @@ weapons:
     blurb: A shorter, lighter blade. The quickest swing and draw of anything here, traded for less damage per hit.
   hatchet:
     class: Melee
-    blurb: A slower chop that lands hard. Two hits finish most fights at close range.
+    blurb: A slower chop that lands hard. Two hits finish most fights at close range. No picture yet, because the model currently renders with a missing (magenta) texture.
   mallet:
     class: Melee
-    blurb: The heaviest hit in the melee slot. Slow to draw and slow to swing, with a wide arc that is hard to dodge.
+    blurb: The heaviest hit in the melee slot. Slow to draw and slow to swing, with a wide arc that is hard to dodge. No picture yet, because the model currently renders with a missing (magenta) texture.
   pickaxe:
     class: Melee
-    blurb: The longest reach of the melee weapons, with a narrow arc. It rewards a precise swing from just out of range.
+    blurb: The longest reach of the melee weapons, with a narrow arc. It rewards a precise swing from just out of range. No picture yet, because the model currently renders with a missing (magenta) texture.
   spade:
     class: Melee
-    blurb: A wide, sweeping swing with good reach. Forgiving to aim when the target is moving.
+    blurb: A wide, sweeping swing with good reach. Forgiving to aim when the target is moving. No picture yet, because the model currently renders with a missing (magenta) texture.
   pistol:
     class: Pistol
     blurb: The dependable sidearm. Accurate, quick to draw and fast to reload, with enough darts to finish what the main gun started.
@@ -84,7 +84,7 @@ weapons:
     blurb: A continuous beam that hurts more the longer you keep it on target. Short range, but nothing to reload.
   charge_rifle:
     class: Energy
-    blurb: Hold to charge and release for a hit that crosses the map. A quick tap fires at a third of the damage.
+    blurb: Hold to charge and release for a hit that crosses the map. A quick tap fires at a third of the damage. No picture yet, because the model currently renders with a missing (magenta) texture.
   frag:
     class: Grenade
     blurb: A three-second fuse and the widest blast of the two grenades. Bounce it round a corner to flush people out.
