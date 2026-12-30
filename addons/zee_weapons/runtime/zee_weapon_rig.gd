@@ -212,12 +212,6 @@ func _class_preset(b: GSWeaponBallistics, def: GSWeaponDef) -> Vector3:
 		GSWeaponAccuracyClass.preset(klass, "recoil_aim"))
 
 
-## Tells the view model whether its carrier sprints, on a tick that builds no context.
-func _show_sprint(tick: int) -> void:
-	if _view != null and _player != null:
-		_view.set_sprinting(GSWeaponPlayerBridge.posture_for(_player, tick).sprinting)
-
-
 ## Sideways speed last given to [method drive_view]; the wall shot tilts with it, as the drawn gun does. A server sets it from `context.extra[&"strafe"]` instead.
 var _drive_strafe: float = 0.0
 

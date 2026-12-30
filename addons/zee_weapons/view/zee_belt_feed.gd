@@ -3,14 +3,13 @@ extends Node3D
 ## Six instances of one mesh and material, a child of the weapon; nothing draws unless firing.
 
 const COUNT := 6
-## Rounds per second the belt can be pulled at: a gun firing faster than this shows a belt at its limit, not a blur.
-const MAX_RATE := 14.0
 
 var _from := Vector3.ZERO
 var _to := Vector3.ZERO
 var _rounds: Array[MeshInstance3D] = []
 var _phase := 0.0
 var _target := 0.0
+var _drawn: RefCounted = GSNativeHooks.make(&"GSSimZeeView", "a belt-fed gun's belt does not move")
 
 
 ## Builds the run from [param from] (at the box) to [param to] (at the feed tray), in the weapon's space.
@@ -37,7 +36,8 @@ func build(from: Vector3, to: Vector3) -> void:
 		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(node)
 		_rounds.append(node)
-	_place()
+	if _drawn != null:
+		_drawn.belt_place(self)
 
 
 ## One round is drawn into the gun.
@@ -50,22 +50,7 @@ func travelled() -> float:
 	return _phase
 
 
+# native-twin: GSSimZeeView.belt_advance
 func advance(delta: float) -> void:
-	if _phase < _target:
-		_phase = minf(_phase + MAX_RATE * delta, _target)
-		_place()
-	elif _target > 64.0:
-		_phase -= 64.0
-		_target -= 64.0
-
-
-func _place() -> void:
-	for i in _rounds.size():
-		var t := fposmod((float(i) + _phase) / float(COUNT), 1.0)
-		var at := _from.lerp(_to, t)
-		# A belt hangs between its ends: sagging mid-run, taut where it meets the tray.
-		at.y -= sin(t * PI) * 0.025 * (1.0 - t)
-		var node := _rounds[i]
-		node.position = at
-		# The round that has just wrapped is hidden: it is in the receiver, and a new one is at the box.
-		node.scale = Vector3.ONE * clampf(minf(t, 1.0 - t) * 12.0, 0.0, 1.0)
+	if _drawn != null:
+		_drawn.belt_advance(self, delta)

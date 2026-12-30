@@ -580,30 +580,11 @@ func _process(delta: float) -> void:
 
 ## One frame of the view model, [param delta] seconds long. [method _process] calls it; a
 ## tool that freezes processing (the range's contact sheet) calls it with a fixed step so
-## that "fire frame 4" is the same picture on every machine.
+## that "fire frame 4" is the same picture on every machine. All of it is gs-sim's; without the library nothing moves.
+# native-twin: GSSimZeeView.frame
 func advance(delta: float) -> void:
-	if Engine.is_editor_hint() or not _built:
-		return
-
-	if _belt != null:
-		_belt.advance(delta)
-
-	if _view == null:
-		return
-	# How the gun was carried: the look's turn in x and y, the sideways speed in z.
-	var carried: Vector3 = _view.begin(self, delta)  # perf-lint: allow dynamic_call optional native class, one call per frame
-	_pose.advance(delta, Vector2(carried.x, carried.y), _speed, _on_floor, _crouched, carried.z)
-	_advance_aim(delta)
-	_animated.transform = _pose.offset()
-	_advance_wall(delta)
-	if _overlay != null:
-		_overlay.update(_overlay_wanted(), get_parent() as Camera3D)
-	# The lens first: the hands are handed out in world space, and a frame that runs before any _process has drawn one must not
-	# hand out a grip at the unscaled size (the selftest's first frame after equip did).
-	_apply_hands_lens()
-	_place_hands()
-	# Through a scope neither the gun nor the arms are drawn, not in the lens view either: the scope is the view.
-	_view.finish(self, has_scope(), scope_arms_hide_at(), _view_rules())  # perf-lint: allow dynamic_call optional native class, one call per frame
+	if _view != null:
+		_view.frame(self, delta)
 
 
 ## The scale that draws the hands at [member hands_fov]. See there.
