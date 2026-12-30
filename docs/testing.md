@@ -1,6 +1,8 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Testing
 
-`./game.sh test` runs the family's two-step check ([family CLAUDE.md](../../../CLAUDE.md#validating-anything)): every script parses, then `examples/zee_selftest.tscn`. Read its stderr even when it exits 0: the suite counts sections and checks, because a script error aborts the section it is in after the section has announced itself.
+`./game.sh test` runs the family's two-step check ([family CLAUDE.md](../../../../../CLAUDE.md#validating-anything)): every script parses, then `examples/zee_selftest.tscn`. Read its stderr even when it exits 0: the suite counts sections and checks, because a script error aborts the section it is in after the section has announced itself.
 
 ## What the suite reaches
 

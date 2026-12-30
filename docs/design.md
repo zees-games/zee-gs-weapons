@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Design: what the pack is, and the seams it uses
 
 ## The one idea

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # Model candidates for distinct silhouettes
 
 Researched 2026-10-15 for nightly item fgr-weapons-unique-1. Nothing here is downloaded or vendored yet.

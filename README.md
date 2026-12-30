@@ -732,6 +732,15 @@ In the range: WASD to move, mouse to look, left click to fire, right click to ba
 The models, textures, animations, sounds and maps in this pack are improved automatically and recursively by AI agents. [Nightly](https://github.com/gamemann/nightly) keeps a board of improvement items. Agents pick up an item, make the change, render fresh frames and check them with a visual judge. Judge findings become new items, and the loop repeats until the result is production quality. Improvements ship as new pack versions, and the screenshots in this README are re-shot each time. Some assets are still low quality today.
 <!-- /gen_readme:quality -->
 
+## Documentation
+
+- [`docs/design.md`](docs/design.md): touching the split between documents and art, ids and roles, tick durations, the bash, the rig's counting and snapshot, the carrier, replication,...
+- [`docs/history.md`](docs/history.md): a bug that "cannot be happening"; what this pack found and how it looked.
+- [`docs/model-candidates.md`](docs/model-candidates.md): Researched 2026-10-15 for nightly item fgr-weapons-unique-1.
+- [`docs/shot-fx.md`](docs/shot-fx.md): touching tracers, flashes, impacts, the baked sounds, reload sounds, or the range's capture.
+- [`docs/testing.md`](docs/testing.md): adding a check, believing a green run, or rendering the pack.
+- [`docs/view-model.md`](docs/view-model.md): touching anything drawn in first person: the muzzle, orientation, the pose and recoil, aiming and the scope, the hands' lens, hip poses, the arms,...
+
 ## Status
 
 - This pack is still a big work in progress and in development. A lot of it works, but it is not ready for general release or use yet.

@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # What a shot looks and sounds like
 
 `ZeeShotFx` is a tracer, a flash with a light, a spark, a puff and a mark on a wall, a red burst on a body, and a report from `ZeeWeaponSound`. Never built on a server, never played on a replayed tick.

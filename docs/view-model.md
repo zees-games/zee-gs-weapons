@@ -1,3 +1,5 @@
+<p align="right"><a href="README.md">← Back to docs</a></p>
+
 # The view model: placement, orientation, motion and the arms
 
 Every bug in this file was found by rendering a frame and looking at it; none could be found by an assertion. Change any of it, then render ([testing](testing.md#look-at-it-because-the-suite-cannot)).
