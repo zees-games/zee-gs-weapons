@@ -48,37 +48,27 @@ var _last_casing_msec: int = -100000
 ## A reload's sound at [param at]: [param stage] is [constant ZeeWeaponSound.RELOAD_OUT] or
 ## [constant ZeeWeaponSound.RELOAD_IN]. The rig decides when; this only plays it. [param weapon_id] picks the class's own reload.
 func play_reload(stage: StringName, at: Vector3, weapon_id: StringName = &"") -> void:
-	_play(ZeeWeaponSound.reload_stream(weapon_id, stage), at, -4.0)
+	GSSimRigHooks.zee_sound(self, weapon_id, at, stage, false)
 
 
 ## The selector switch of weapon [param weapon_id] at [param at]; the click differs per gun class.
 func play_mode_click(at: Vector3, weapon_id: StringName) -> void:
-	if not sounds or not is_inside_tree():
-		return
-	_play(ZeeWeaponSound.stream(ZeeWeaponSound.mode_click_for(weapon_id)), at, -2.0)
+	GSSimRigHooks.zee_sound(self, weapon_id, at, &"mode", false)
 
 
 ## The hammer falling on nothing. Throttled, because a held trigger asks every tick.
 func play_dry(at: Vector3, weapon_id: StringName = &"") -> void:
-	var now := Time.get_ticks_msec()
-	if not sounds or not is_inside_tree() or now - _last_dry_msec < DRY_GAP_MSEC:
-		return
-	_last_dry_msec = now
-	_play(ZeeWeaponSound.dry_stream(weapon_id), at, -4.0)
+	GSSimRigHooks.zee_sound(self, weapon_id, at, &"dry", false)
 
 
 ## A weapon coming up in the hands; a grenade ([param thrown]) is heard as its pin coming out.
 func play_equip(at: Vector3, thrown: bool = false, weapon_id: StringName = &"") -> void:
-	if not is_inside_tree():
-		return
-	var pin := GSWeaponSound.pick(&"pin_pull", randi()) if thrown else null
-	_play(pin if pin != null else ZeeWeaponSound.equip_stream(weapon_id), at, -6.0)
+	GSSimRigHooks.zee_sound(self, weapon_id, at, &"equip", thrown)
 
 
 ## One shell going into a tube magazine: a per-round reload plays this once per round.
 func play_reload_shell(at: Vector3) -> void:
-	if is_inside_tree():
-		_play(ZeeWeaponSound.stream(ZeeWeaponSound.RELOAD_SHELL), at, -4.0)
+	GSSimRigHooks.zee_sound(self, &"", at, &"shell", false)
 
 
 ## The case landing, a little after it left the port.

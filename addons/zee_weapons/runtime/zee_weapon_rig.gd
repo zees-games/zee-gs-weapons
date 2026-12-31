@@ -145,12 +145,11 @@ func _resolve_presentation() -> void:
 		_view.wall_mask = _fx.collision_mask | wall_extra_mask
 
 
+var _rig_events := GSSimRigHooks.new()
+
+
 func _connect_arsenal() -> void:
-	arsenal.reload_started.connect(_on_reload_started)
-	arsenal.reload_finished.connect(_on_reload_finished)
-	arsenal.switched.connect(_on_switched)
-	arsenal.dry_used.connect(_on_dry_used)
-	arsenal.fire_mode_changed.connect(_on_fire_mode_changed)
+	_rig_events.wire_events(self)
 
 
 ## Gives the carrier a weapon, by id.
