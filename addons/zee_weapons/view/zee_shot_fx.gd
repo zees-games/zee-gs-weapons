@@ -248,12 +248,7 @@ func play_eject(port: Transform3D, id: StringName, speed_scale: float = 1.0) -> 
 ## the same confirmation that flashes the hit marker. A body the ray already drew within a
 ## fifth of a second and half a metre of [param at] is not drawn again.
 func play_body_hit(at: Vector3, direction: Vector3 = Vector3.ZERO) -> void:
-	if not visuals or not is_inside_tree() or not at.is_finite():
-		return
-	if Time.get_ticks_msec() - _last_body_msec < 200 and _last_body_at.distance_to(at) < 0.5:
-		return
-	var back := -direction.normalized() if direction.is_finite() and not direction.is_zero_approx() else Vector3.UP
-	_impact(at, back, IMPACT_BODY, false)
+	GSSimRigHooks.zee_body_hit(self, at, direction)
 
 
 ## What a shot landing on [param collider] is drawn as: [constant IMPACT_BODY] for a character,
@@ -284,9 +279,7 @@ static func takes_marks(collider: Object) -> bool:
 ## The effects of a shot landing at [param at] on [param collider], facing [param normal]: what a
 ## presentation ray would draw. Public for a suite and for a game that traces its own shots.
 func play_impact(at: Vector3, normal: Vector3, collider: Object) -> void:
-	if not visuals or not is_inside_tree() or not at.is_finite():
-		return
-	_impact(at, normal, impact_kind(collider), takes_marks(collider))
+	GSSimRigHooks.zee_impact(self, at, normal, collider)
 
 
 # --- The frame --------------------------------------------------------------
@@ -303,129 +296,26 @@ func _trace(
 	muzzle: Vector3, eye: Vector3, direction: Vector3, reach: float, beam: bool,
 	rail: bool = false
 ) -> void:
-	var dir := direction.normalized()
-	if not dir.is_finite() or dir.is_zero_approx():
-		return
-
-	# Traced from the eye, where the shot really started, and drawn from the muzzle. The
-	# eye is what decides where it lands; the muzzle is only where the picture leaves.
-	var end := eye + dir * minf(reach, miss_distance)
-	var hit := false
-	var normal := Vector3.UP
-	var collider: Object = null
-
-	var space := get_world_3d().direct_space_state if get_world_3d() != null else null
-	if space != null:
-		var query := PhysicsRayQueryParameters3D.create(eye, eye + dir * reach, collision_mask, exclude)
-		query.collide_with_areas = false
-		var found := space.intersect_ray(query)
-		if not found.is_empty():
-			end = found["position"]
-			normal = found["normal"]
-			hit = true
-			collider = found.get("collider")
-
-	if rail:
-		_rail_beam(muzzle, end)
-	elif beam:
-		_beam(muzzle, end)
-	else:
-		_tracer(muzzle, end)
-
-	if hit:
-		play_impact(end, normal, collider)
+	GSSimRigHooks.zee_trace(self, muzzle, eye, direction, reach, beam, rail)
 
 
 func _tracer(from: Vector3, to: Vector3) -> void:
-	var total := from.distance_to(to)
-	if total < 0.05:
-		return
-
-	var node := _mesh(_streak_mesh(), _tracer_mat())
-	# The time it takes to cross is fixed rather than physical: a real round crosses a room
-	# in a few milliseconds, which is no frames at all. A fifteenth of a second is two to
-	# eight frames, which is enough to be seen and short enough to read as fast.
-	var life := clampf(total / 420.0, 0.045, 0.11)
-	var length := clampf(total * 0.3, 0.6, 5.0)
-	_add(node, {"kind": &"tracer", "life": life, "from": from, "to": to,
-		"length": length, "width": 0.004})
-	_place_along(node, from, to - from, 0.001, 0.001)
+	GSSimRigHooks.zee_streak(self, from, to, false, false)
 
 
 func _beam(from: Vector3, to: Vector3) -> void:
-	var total := from.distance_to(to)
-	if total < 0.05:
-		return
-
-	var node := _mesh(_streak_mesh(), _beam_mat())
-	_place_along(node, (from + to) * 0.5, to - from, total, 0.03)
-	# Lives about as long as the gap between two of the beam's uses, so a held beam reads
-	# as continuous without one use's line outliving where it was aimed.
-	_add(node, {"kind": &"beam", "life": 0.07})
+	GSSimRigHooks.zee_streak(self, from, to, true, false)
 
 
 ## A fully charged shot: a wide blue glow round a white core, both fading over a third of a
 ## second, so the line stays on screen long enough to read as a beam and not a tracer.
 func _rail_beam(from: Vector3, to: Vector3) -> void:
-	var total := from.distance_to(to)
-	if total < 0.05:
-		return
-	for pass_i in 2:
-		var node := _mesh(_streak_mesh(), _beam_mat() if pass_i == 0 else _tracer_mat())
-		_place_along(node, (from + to) * 0.5, to - from, total, 0.16 if pass_i == 0 else 0.04)
-		_add(node, {"kind": &"beam", "life": 0.4 if pass_i == 0 else 0.26})
-	var ring := _mesh(_quad_mesh(), _flash_mat())
-	ring.global_position = from
-	ring.scale = Vector3.ONE * 0.9
-	_add(ring, {"kind": &"flash", "life": 0.18, "size": 0.9})
+	GSSimRigHooks.zee_streak(self, from, to, false, true)
 
 
 func _flash(muzzle: Transform3D, size: float, weapon_class: StringName = ZeeWeaponSound.RIFLE,
 		id: StringName = &"", first_person: bool = false) -> void:
-	if binbun_flash and _pack_flash(muzzle, size, weapon_class, id, first_person):
-		return
-	var profile: Dictionary = FLASH.get(weapon_class, FLASH[ZeeWeaponSound.RIFLE])
-	size *= float(profile["size"]) * flash_scale
-	if size <= 0.0:
-		return
-
-	var node := _mesh(_quad_mesh(), _flash_mat())
-	var forward := -muzzle.basis.z.normalized()
-	node.global_position = muzzle.origin
-	node.rotate_object_local(Vector3.FORWARD, randf() * TAU)
-	# Twelve centimetres, half a metre from the eye in first person: about a seventh of the screen.
-	# Twice the first seven was a pale square over the gun; seven alone was the play test's
-	# "almost no muzzle flash", a white dot lost against a pale barrel.
-	var across := 0.12 * size * randf_range(0.85, 1.15)
-	node.scale = Vector3.ONE * across
-
-	# Crossed petals along the barrel's line, so the flash has a direction and a shape and
-	# is read as fire leaving the muzzle rather than as a light on the gun. How many, and how
-	# long, is the class's: a shotgun's is a fat star, a sniper's two long tongues.
-	var petals: Array[MeshInstance3D] = []
-	var count: int = int(profile["petals"])
-	for i in count:
-		var turn := PI * float(i) / float(count)
-		var petal := _mesh(_quad_mesh(), _petal_mat())
-		var length := 0.16 * size * float(profile["length"]) * randf_range(0.85, 1.2)
-		var width := 0.05 * size
-		var x := forward.cross(Vector3.UP if absf(forward.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT).normalized()
-		x = x.rotated(forward, turn)
-		# The quad lies in its X/Y plane: Y along the barrel, X across it.
-		petal.global_transform = Transform3D(Basis(x * width, forward * length, x.cross(forward)),
-			muzzle.origin + forward * (length * 0.5))
-		petals.append(petal)
-
-	var fx := {"kind": &"flash", "life": 0.06, "size": across}
-	var light := _flash_light(muzzle, size, profile)
-	if light != null:
-		fx["light"] = light
-		fx["energy"] = light.light_energy
-		fx["has_light"] = true
-
-	_add(node, fx)
-	for petal in petals:
-		_add(petal, {"kind": &"petal", "life": 0.05})
+	GSSimRigHooks.zee_flash(self, muzzle, size, weapon_class, id, first_person)
 
 
 ## The dynamic muzzle light: short, shadowless, capped by [member max_flash_lights]. Null when off or at the cap.
@@ -485,48 +375,7 @@ func _pack_flash(muzzle: Transform3D, size: float, weapon_class: StringName, id:
 
 
 func _impact(at: Vector3, normal: Vector3, kind: StringName, mark: bool) -> void:
-	if _live.size() > MAX_LIVE - 2:
-		return
-
-	var facing := normal.normalized() if normal.is_finite() and not normal.is_zero_approx() else Vector3.UP
-	var lifted := at + facing * 0.02
-
-	if kind == IMPACT_BODY:
-		_last_body_at = at
-		_last_body_msec = Time.get_ticks_msec()
-		# A red burst and a darker mist drifting back toward the shooter: "that was somebody",
-		# told apart from a wall's grey dust at a glance. No spark: a body does not strike one.
-		var burst := _mesh(_quad_mesh(), _hit_mat())
-		burst.global_position = lifted + facing * 0.04
-		var burst_size := randf_range(0.30, 0.40)
-		burst.scale = Vector3.ONE * burst_size
-		_add(burst, {"kind": &"hit", "life": 0.16, "size": burst_size})
-
-		var mist := _mesh(_quad_mesh(), _mist_mat())
-		mist.global_position = lifted + facing * 0.08
-		var mist_size := randf_range(0.32, 0.42)
-		mist.scale = Vector3.ONE * mist_size
-		_add(mist, {"kind": &"mist", "life": 0.45, "size": mist_size, "drift": facing * 0.4,
-			"origin": mist.global_position})
-		_play(ZeeWeaponSound.stream(ZeeWeaponSound.IMPACT), at, -10.0)
-		return
-
-	var spark := _mesh(_quad_mesh(), _spark_mat())
-	spark.global_position = lifted
-	var spark_size := randf_range(0.24, 0.32)
-	spark.scale = Vector3.ONE * spark_size
-	_add(spark, {"kind": &"spark", "life": 0.09, "size": spark_size})
-
-	var puff := _mesh(_quad_mesh(), _puff_mat())
-	puff.global_position = lifted + facing * 0.05
-	var puff_size := randf_range(0.3, 0.4)
-	puff.scale = Vector3.ONE * puff_size
-	_add(puff, {"kind": &"puff", "life": 0.45, "size": puff_size})
-
-	if mark:
-		_mark(at, facing)
-
-	_play(ZeeWeaponSound.stream(ZeeWeaponSound.IMPACT), at, -8.0)
+	GSSimRigHooks.zee_burst(self, at, normal, kind == IMPACT_BODY, mark)
 
 
 ## A dark scorch on the wall where a shot landed, flat on the surface, held for
@@ -534,25 +383,7 @@ func _impact(at: Vector3, normal: Vector3, kind: StringName, mark: bool) -> void
 ## a spark and a puff are gone in a third of a second, and a player correcting their aim reads
 ## the group on the wall.
 func _mark(at: Vector3, facing: Vector3) -> void:
-	if not _pick_native_fx():
-		return
-	if _marks.size() >= MAX_MARKS:
-		_tell_native_fx(&"pop_mark")
-		_pool.retire_fx(_marks.pop_front(), pool_effects, pool_max_idle)
-
-	var node := _mesh(_quad_mesh(), _mark_mat())
-	# A quad faces +Z: turn +Z onto the surface's normal, any roll.
-	var up := Vector3.UP if absf(facing.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
-	var x := up.cross(facing).normalized()
-	var y := facing.cross(x).normalized()
-	# Grown with distance like an impact (capped at four times, at twenty-four metres): left at
-	# its real size a mark at range was three pixels, which is no mark at all.
-	var size := randf_range(0.09, 0.11) * _distance_scale(at)
-	var spin := Basis(facing, randf() * TAU)
-	node.global_transform = Transform3D(spin * Basis(x * size, y * size, facing),
-		at + facing * 0.004)
-	_marks.append({"node": node})
-	_native_fx.call(&"push_mark", node)  # perf-lint: allow dynamic_call GSSimShotEffects is made through ClassDB (optional library)
+	GSSimRigHooks.zee_mark(self, at, facing)
 
 
 func _add(node: Node3D, fx: Dictionary) -> void:
