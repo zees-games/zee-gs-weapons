@@ -147,8 +147,8 @@ func _stock_sounds() -> void:
 	_check("every weapon's report is a recording (%s)" % ", ".join(bake_ids), bake_ids.is_empty())
 
 	_check("a rifle heard from afar is the _far recording",
-		_stock_path(ZeeWeaponSound.far_for(ZeeWeaponIds.RIFLE, GSWeaponOutcome.KIND_SHOT), "rifle_far"))
-	_check("a melee class has no far recording", ZeeWeaponSound.far_for(ZeeWeaponIds.RIFLE, GSWeaponOutcome.KIND_SWING) == null)
+		_stock_path(GSWeaponSound.pick_far(ZeeWeaponSound.RIFLE, 0), "rifle_far"))
+	_check("a melee class has no far recording", GSWeaponSound.pick_far(ZeeWeaponSound.SWING, 0) == null)
 	_check("a suppressed weapon plays its own report, not the pistol's",
 		_stock_path(ZeeWeaponSound.stream(ZeeWeaponSound.SUPPRESSED), "suppressed_fire"))
 

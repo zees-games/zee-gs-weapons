@@ -32,9 +32,7 @@ static func available() -> bool:
 
 ## The stock shot class for a ZeeWeaponSound class, or empty for a class with none.
 static func shot_class(weapon_class: StringName) -> StringName:
-	if weapon_class == ZeeWeaponSound.SUPPRESSED:
-		return &"light"
-	return weapon_class if STOCK_CLASSES.has(weapon_class) else &""
+	return GSSimRigHooks.zee_layer_class(weapon_class)
 
 
 func is_ready() -> bool:
@@ -48,17 +46,4 @@ func setup(send_bus: StringName) -> bool:
 
 ## Plays a shot of [param weapon_class] at [param at], heard from [param listener]; false when it could not, and the caller plays its single sound.
 func fire(weapon_class: StringName, at: Vector3, listener: Vector3) -> bool:
-	var stock_class := shot_class(weapon_class)
-	if stock_class == &"" or not _ready_ok:
-		return false
-	manager.set(&"listener_position", listener)
-	var id: StringName = _stock.call(&"id_of", stock_class)
-	var res: GSResult = player.call(&"fire", id, at, weapon_class == ZeeWeaponSound.SUPPRESSED)
-	return res.ok and int(res.value_or(0)) > 0
-
-
-## Measures the room around [param listener] for the tail; call every frame.
-# native-twin: GSSimRoomRays.step
-func probe(delta: float, listener: Vector3, space: PhysicsDirectSpaceState3D) -> void:
-	if _ready_ok:
-		enclosure.call(&"step", delta, listener, space)
+	return GSSimRigHooks.zee_layer_fire(self, weapon_class, at, listener)

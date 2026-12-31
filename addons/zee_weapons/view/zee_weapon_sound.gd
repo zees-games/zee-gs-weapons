@@ -265,97 +265,34 @@ static func set_stage_stream(id: StringName, stage: StringName, audio: AudioStre
 	set_stream(StringName("%s/%s" % [id, stage]), audio)
 
 
-## A report heard from far away (another recording with more air), or null when the class has
-## none or gs-audio is not linked.
-static func far_stream(sound_class: StringName) -> AudioStream:
-	if _overrides.has(sound_class):
-		return null
-	return GSWeaponSound.pick_far(sound_class, randi())
-
-
-## The distant recording of [param id]'s report, or null (an override of the id, no such
-## recording, or gs-audio not linked): the caller plays [method stream_for] then.
-static func far_for(id: StringName, kind: StringName) -> AudioStream:
-	if _overrides.has(id):
-		return null
-	return far_stream(class_for(id, kind))
-
-
 ## The class [param id]'s use of [param kind] sounds like.
 ##
 ## [b]The kind wins for melee and throws.[/b] Every blaster can bash, and a bash from a
 ## sniper must not sound like a sniper going off.
 static func class_for(id: StringName, kind: StringName) -> StringName:
-	match kind:
-		GSWeaponOutcome.KIND_SWING:
-			return SWING
-		GSWeaponOutcome.KIND_THROW:
-			return THROW
-		GSWeaponOutcome.KIND_BEAM:
-			return BEAM
-
-	if _classes.has(id):
-		return _classes[id]
-
-	var provided: StringName = (art_provider if art_provider != null else ZeeArtProvider.new()).sound_class(id)
-	if provided != &"":
-		return provided
-
-	return LAUNCHER if kind == GSWeaponOutcome.KIND_SPAWN else RIFLE
-
-
-## The selector click for weapon [param id]: light for pistols, rifle for submachine guns and rifles, heavy for the rest.
-static func mode_click_for(id: StringName) -> StringName:
-	if id == ZeeWeaponIds.MACHINE_PISTOL:
-		return MODE_CLICK_LIGHT
-	match class_for(id, &""):
-		LIGHT, MAGNUM:
-			return MODE_CLICK_LIGHT
-		SMG, RIFLE:
-			return MODE_CLICK_RIFLE
-	return MODE_CLICK_HEAVY
+	return GSSimRigHooks.zee_sound_class(id, kind)
 
 
 ## The stream to play for [param id] using [param kind]: an override if a game set one,
 ## otherwise the class's bake.
 static func stream_for(id: StringName, kind: StringName) -> AudioStream:
-	if _overrides.has(id):
-		return _overrides[id]
-
-	return stream(class_for(id, kind))
+	return GSSimRigHooks.zee_stream(id, kind)
 
 
 ## The reload [param stage] ([constant RELOAD_OUT] or [constant RELOAD_IN]) of [param id]'s gun: its class's own recording
 ## when the stock has one, else the generic [method stream].
 static func reload_stream(id: StringName, stage: StringName) -> AudioStream:
-	var own := StringName("%s/%s" % [id, stage])
-	if _overrides.has(own):
-		return _overrides[own]
-	if _overrides.has(stage):
-		return _overrides[stage]
-	var real := GSWeaponSound.pick_reload(class_for(id, &""), &"out" if stage == RELOAD_OUT else &"in", randi())
-	return real if real != null else stream(stage)
+	return GSSimRigHooks.zee_stage_stream(id, stage, true)
 
 
 ## The dry-fire click of [param id]'s gun: its own, else its class's feel ([method GSWeaponSound.pick_feel]), else the generic one.
 static func dry_stream(id: StringName) -> AudioStream:
-	return _feel(id, DRY)
+	return GSSimRigHooks.zee_stage_stream(id, DRY, false)
 
 
 ## The sound of [param id]'s gun coming up in the hands, chosen like [method dry_stream].
 static func equip_stream(id: StringName) -> AudioStream:
-	return _feel(id, EQUIP)
-
-
-static func _feel(id: StringName, stage: StringName) -> AudioStream:
-	var own := StringName("%s/%s" % [id, stage])
-	if _overrides.has(own):
-		return _overrides[own]
-	if id != &"" and not _overrides.has(stage):
-		var real := GSWeaponSound.pick_feel(class_for(id, &""), stage, randi())
-		if real != null:
-			return real
-	return stream(stage)
+	return GSSimRigHooks.zee_stage_stream(id, EQUIP, false)
 
 
 ## One class's stream: an override, else a stock recording (a different variant each call), else the bake.
