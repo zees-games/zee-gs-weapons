@@ -565,7 +565,7 @@ func scope_arms_hide_at() -> float:
 
 ## Whether a scoped weapon's arms are hidden: from [method scope_arms_hide_at] of the aim-in on.
 func arms_hidden_by_scope() -> bool:
-	return _art != null and (_art.aim_scoped or _dressed.get("scoped", false)) and _aim_fraction >= scope_arms_hide_at()
+	return GSSimRigHooks.zee_arms_hidden(self)
 
 
 # --- Internals --------------------------------------------------------------

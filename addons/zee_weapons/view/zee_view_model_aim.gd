@@ -11,12 +11,7 @@ func aim(held: bool) -> void:
 
 ## The aim button's raw state every frame; held follows it, or a press flips it under toggle rules.
 func aim_input(pressed: bool) -> void:
-	if _toggles():
-		if pressed and not _aim_button_was:
-			_aim_held = not _aim_held
-	else:
-		_aim_held = pressed
-	_aim_button_was = pressed
+	GSSimRigHooks.zee_aim_input(self, pressed)
 
 
 ## Whether the sights are being held up (the key, or the toggle's state): what a game sends as its aim button.
@@ -60,34 +55,27 @@ var scope_walk_speed: float = 5.0
 
 ## The scope view the player [param wanted], or the one the server's ADS rules pin for this weapon.
 func resolve_scope_mode(wanted: int) -> int:
-	if ads_rules == null or _art == null:
-		return ScopeView.resolve(wanted)
-	return ads_rules.resolve_scope_mode(_art.id, wanted)
+	return GSSimRigHooks.zee_scope_mode(self, wanted)
 
 
 ## The scope as a lens: the camera stays at the hip's field of view and the overlay's own camera shows the zoom.
 func scope_is_lens() -> bool:
-	return ScopeView.is_lens(scope_mode, has_scope())
+	return GSSimRigHooks.zee_scope_lens(self)
 
 
 ## The field-of-view multiplier the main camera takes: [method aim_fov_scale], or 1 with the scope as a lens, which zooms itself.
 func view_fov_scale() -> float:
-	return ScopeView.fov_scale(scope_is_lens(), aim_fov_scale())
+	return GSSimRigHooks.zee_view_zoom(self)
 
 
 ## How much of the scope's picture is clear because the player is moving: 0 standing, up to [member scope_walk_clear].
 func scope_clear() -> float:
-	return ScopeView.clear(has_scope(), scope_walk_clear, scope_walk_speed, _speed)
+	return GSSimRigHooks.zee_scope_clear(self)
 
 
 ## The field-of-view multiplier this frame: 1 at the hip, the zoom at full aim; the game applies it (`GSFpsView.external_fov_scale`).
 func aim_fov_scale() -> float:
-	if _art == null:
-		return 1.0
-	var base := float(_dressed.get("zoom", 0.0))
-	base = base if base > 0.0 else _art.aim_zoom
-	var zoom := base if ads_rules == null else ads_rules.zoom_for(_art.id, base)
-	return lerpf(1.0, zoom, _ease(_aim_fraction))
+	return GSSimRigHooks.zee_aim_zoom(self)
 
 
 ## Whether the view is through a scope right now: a scoped weapon at (nearly) full aim.
@@ -107,10 +95,7 @@ func scope_style() -> Dictionary:
 
 ## How visible the scope's surround is, 0 to 1: it fades in over the last of the aim-in, not at the end.
 func scope_fraction() -> float:
-	if not has_scope():
-		return 0.0
-	var start := 0.6 if ads_rules == null else ads_rules.scope_fade_start_for(_art.id)
-	return smoothstep(start, 1.0, _aim_fraction)
+	return GSSimRigHooks.zee_scope_fraction(self)
 
 
 ## The scope's fraction from which the gun and arms are hidden: from there the lens already shows the zoomed world.
@@ -124,10 +109,7 @@ func scope_picture_up() -> bool:
 
 ## The scope lens's size, a share of its full size: small at the start of the aim-in, growing toward the eye.
 func scope_lens_scale() -> float:
-	if not has_scope():
-		return 1.0
-	var least := 0.3 if ads_rules == null else ads_rules.scope_lens_min_for(_art.id)
-	return lerpf(least, 1.0, _ease(_aim_fraction))
+	return GSSimRigHooks.zee_lens_scale(self)
 
 
 ## One frame of the sprint carry and the aim: it eases between the hip and the sights, places the gun there and tells the pose.
