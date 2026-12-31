@@ -449,14 +449,7 @@ const MUZZLE_SIZE := Vector3(0.3, 0.3, 0.5)
 ## How [ZeeAttachmentPack]'s attachment [param id] is drawn, for [method ZeeAttachmentArt.of]; {} for one with
 ## no model (the extended magazine changes numbers only).
 static func attachment_art(id: StringName) -> Dictionary:
-	match id:
-		ZeeWeaponIds.ATT_RED_DOT:
-			return {"path": SCOPE_SMALL, "hides": [], "aim": &"glass"}
-		ZeeWeaponIds.ATT_SCOPE:
-			return {"path": SCOPE_LARGE, "hides": [], "aim": &"scoped", "zoom": 0.4}
-		ZeeWeaponIds.ATT_SUPPRESSOR:
-			return {"path": SILENCER_SMALL, "hides": []}
-	return {}
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"zee_attachment", id) as Dictionary
 
 
 ## Gives [param art] an optic socket at [param optic] and a muzzle socket at [param muzzle] (model space,
