@@ -235,13 +235,7 @@ func _ready() -> void:
 
 
 func _build() -> void:
-	if _built:
-		return
-
-	_holder = Node3D.new()
-	_holder.name = "Holder"
-	add_child(_holder)
-	_built = true
+	GSSimRigHooks.zee_world_build(self)
 
 
 # --- Attaching --------------------------------------------------------------
@@ -543,10 +537,7 @@ func wall_amount() -> float:
 
 ## The art's third-person transform, scaled by its pose's share of the figure's hand scale.
 func _rest() -> Transform3D:
-	if _art == null:
-		return Transform3D.IDENTITY
-	var rest := _art.world_transform()
-	return Transform3D(rest.basis.scaled(Vector3.ONE * art_provider.pose_world_factor(_art.pose)), rest.origin)
+	return GSSimRigHooks.zee_world_rest(self)
 
 
 func _send_support(_on: bool) -> void:
@@ -561,37 +552,7 @@ func _send_support(_on: bool) -> void:
 ## Where the support hand holds [param art]'s model, in the holder's space: its own `support_grip`, else
 ## the fractions [member ZeeWeaponArt.fore_along] and [member ZeeWeaponArt.fore_up] over the mesh's bounds.
 func _support_point_for(art: ZeeWeaponArt) -> Vector3:
-	if art.support_grip.is_finite():
-		return art.support_grip
-	if _weapon == null:
-		return Vector3.INF
-	var box := AABB()
-	var seeded := false
-	for mi in HandReach.meshes(_weapon):
-		if mi.mesh == null:
-			continue
-		var to_holder := Transform3D.IDENTITY
-		var walk: Node = mi
-		while walk != null and walk != _holder:
-			if walk is Node3D:
-				to_holder = (walk as Node3D).transform * to_holder
-			walk = walk.get_parent()
-		var part := to_holder * mi.mesh.get_aabb()
-		box = part if not seeded else box.merge(part)
-		seeded = true
-	if not seeded:
-		return Vector3.INF
-	var forward := art.model_forward.normalized()
-	var t_min := INF
-	var t_max := -INF
-	for i in 8:
-		var t := box.get_endpoint(i).dot(forward)
-		t_min = minf(t_min, t)
-		t_max = maxf(t_max, t)
-	var centre := box.get_center()
-	var point := centre - forward * centre.dot(forward) + forward * lerpf(t_min, t_max, art.fore_along)
-	point.y = box.position.y + box.size.y * art.fore_up
-	return point
+	return GSSimRigHooks.zee_world_support(self, art)
 
 
 func _show_in_hand(shown: bool) -> void:
@@ -660,28 +621,11 @@ func _carrier_draws_its_own() -> bool:
 
 
 func _apply_shadows() -> void:
-	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadow \
-		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-	for mesh in HandReach.meshes(self):
-		mesh.cast_shadow = mode
+	GSSimRigHooks.zee_shadows(self)
 
 
 func _clear_models() -> void:
-	_watched_mag.hide()
-	if _weapon != null:
-		_weapon.queue_free()
-
-	for node in _attachments:
-		node.queue_free()
-
-	_weapon = null
-	_attachments.clear()
-	_dressed = {}
-	_fitting = null
-	_fit_code = -1
-	_kick = 0.0
-	_action = 1.0
+	GSSimRigHooks.zee_world_clear(self)
 
 
 func describe() -> Dictionary:

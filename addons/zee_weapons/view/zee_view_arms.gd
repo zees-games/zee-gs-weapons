@@ -217,51 +217,12 @@ func reach(
 	grip_axis: Vector3 = Vector3.UP, fore_axis: Vector3 = Vector3.FORWARD,
 	grip_radius: float = 0.0
 ) -> void:
-	_pose = pose
-	_reach_grip = grip
-	_reach_muzzle = fore
-	_reach_grip_axis = grip_axis
-	_reach_fore_axis = fore_axis
-	_reach_radius = grip_radius
-	_reaching = true
-
-	if not _built:
-		return
-
-	if _x_arms != null:
-		# perf-lint: allow dynamic_call optional native class, one call per frame
-		_x_arms.reach(self, grip, fore, pose, grip_axis, fore_axis, grip_radius)
+	GSSimZeeArms.reach(self, grip, fore, pose, grip_axis, fore_axis, grip_radius)
 
 
 ## How the arms are held. Unknown names fall back to the rifle pose.
 func set_pose(pose: StringName) -> void:
-	_pose = pose
-
-	if not _built:
-		return
-
-	# A weapon the view model told us where to hold wins over the pose's fixed numbers.
-	if _reaching:
-		reach(_reach_grip, _reach_muzzle, pose, _reach_grip_axis, _reach_fore_axis, _reach_radius)
-		return
-
-	if _style_built == &"rigged":
-		# No weapon to reach for yet: an unposed rigged arm is a full-size arm at the camera, so
-		# it stays hidden until the view model hands it a grip.
-		_left.visible = false
-		_right.visible = false
-		return
-
-	var placement := _placement_for(pose)
-
-	if _left != null:
-		_left.visible = true
-		_left.transform = _arm_transform(placement["left"], placement["left_rotation"])
-
-	if _right != null:
-		_right.transform = _arm_transform(
-			placement["right"], placement["right_rotation"]
-		)
+	GSSimRigHooks.arm_pose(self, pose, true)
 
 
 func current_pose() -> StringName:
@@ -387,51 +348,11 @@ func _build_glove_arm(arm_name: String) -> Node3D:
 ## hand in to meet the right rather than removing it, because a single floating arm reads
 ## as a bug rather than as a stance.
 func _placement_for(pose: StringName) -> Dictionary:
-	match pose:
-		&"pistol":
-			return {
-				"left": Vector3(0.00, -0.30, -0.42),
-				"left_rotation": Vector3(140.0, -44.0, 0.0),
-				"right": Vector3(0.19, -0.34, -0.32),
-				"right_rotation": Vector3(146.0, 42.0, 0.0),
-			}
-		&"heavy":
-			return {
-				"left": Vector3(0.02, -0.30, -0.56),
-				"left_rotation": Vector3(140.0, -44.0, 0.0),
-				"right": Vector3(0.21, -0.34, -0.34),
-				"right_rotation": Vector3(146.0, 42.0, 0.0),
-			}
-		&"melee":
-			return {
-				"left": Vector3(-0.16, -0.32, -0.34),
-				"left_rotation": Vector3(132.0, -34.0, 0.0),
-				"right": Vector3(0.19, -0.34, -0.30),
-				"right_rotation": Vector3(144.0, 40.0, 0.0),
-			}
-		&"thrown":
-			return {
-				"left": Vector3(-0.16, -0.32, -0.32),
-				"left_rotation": Vector3(130.0, -32.0, 0.0),
-				"right": Vector3(0.17, -0.34, -0.28),
-				"right_rotation": Vector3(140.0, 40.0, 0.0),
-			}
-		_:
-			return {
-				"left": Vector3(0.02, -0.30, -0.50),
-				"left_rotation": Vector3(142.0, -45.0, 0.0),
-				"right": Vector3(0.20, -0.36, -0.34),
-				"right_rotation": Vector3(148.0, 45.0, 0.0),
-			}
+	return GSSimRigHooks.arm_placement(pose)
 
 
 func _arm_transform(position: Vector3, rotation: Vector3) -> Transform3D:
-	var basis := Basis.from_euler(Vector3(
-		deg_to_rad(rotation.x), deg_to_rad(rotation.y), deg_to_rad(rotation.z)
-	))
-	return Transform3D(
-		basis.scaled(Vector3.ONE * arm_scale), position + arm_offset
-	)
+	return GSSimRigHooks.arm_transform(self, position, rotation)
 
 
 # --- Internals --------------------------------------------------------------

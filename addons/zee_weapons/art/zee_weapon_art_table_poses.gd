@@ -37,16 +37,7 @@ static func pose_rotation(pose: StringName) -> Vector3:
 ## How much bigger than life a weapon is drawn in a person's hand, by pose, as a share of the figure's own hand scale
 ## (`GSHumanoidFigure.held_scale`, which makes a pistol visible in a fist): a pistol needs all of it, a long gun would be a plank.
 static func pose_world_factor(pose: StringName) -> float:
-	match pose:
-		POSE_PISTOL:
-			return 1.0
-		POSE_HEAVY:
-			return 0.62
-		POSE_MELEE, POSE_THROWN:
-			return 1.0
-		# 0.7 left a rifle a toy against the figure's own body in the visual judge's clips.
-		_:
-			return 0.92
+	return GSSimRigHooks.zee_world_factor(pose)
 
 
 ## Whether a pose is held with two hands in third person (before [member ZeeWeaponArt.hands]).
