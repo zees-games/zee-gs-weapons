@@ -121,76 +121,9 @@ var _x_arms: Object = GSNativeHooks.make(&"GSSimZeeArms", "first-person arms do 
 ## rather than a broken weapon — the gun still fires. It is logged once, at WARN,
 ## because it is also not something anybody meant.
 func build() -> GSResult:
-	if _built:
+	if GSSimRigHooks.arm_build(self, true):
 		return GSResult.success(null)
-
-	_style_built = style
-
-	if style == &"rigged":
-		if _build_rigged():
-			_built = true
-			set_pose(_pose)
-			return GSResult.success(null)
-		# Not vendored, or not the arm this expects: the gloves, quietly (one WARN, once).
-		GSLog.warn(
-			CHANNEL, "no rigged arm model; using the code-built gloves",
-			{"model": art_provider.rigged_arms_model()}
-		)
-		_style_built = &"gloves"
-
-	if _style_built == &"gloves":
-		_right = _build_glove_arm("arm-right")
-		_left = _build_glove_arm("arm-left")
-		_set_on_top(self)
-		_built = true
-		set_pose(_pose)
-		return GSResult.success(null)
-
-	var model := art_provider.instantiate(model_path)
-
-	if model == null:
-		return GSResult.fail(
-			GSError.CODE_IO, "No arms model at %s." % model_path
-		)
-
-	_left = _find_named(model, ARM_LEFT)
-	_right = _find_named(model, ARM_RIGHT)
-
-	# [b]The arms are lifted out and the rest of the character is thrown away whole.[/b]
-	# Deleting the other parts in place looks equivalent and is not: the arms can be
-	# nested any number of levels down, so "remove every child that is not an arm" also
-	# removes the node an arm is sitting inside. Reparenting first and freeing the
-	# remains afterwards cannot get that wrong at any depth.
-	for arm in [_left, _right]:
-		if arm != null:
-			arm.get_parent().remove_child(arm)
-			# Cleared before reparenting: an imported scene stamps every node's `owner`
-			# with the scene root, and adding a node whose owner is a tree it is no
-			# longer in warns on every single load.
-			arm.owner = null
-			add_child(arm)
-
-	model.queue_free()
-
-	if _left == null or _right == null:
-		GSLog.warn(
-			CHANNEL,
-			"could not find both arms in the model; first person will show fewer hands "
-			+ "than it should",
-			{"model": model_path, "left": _left != null, "right": _right != null}
-		)
-
-	if skin != "":
-		_apply_skin(self)
-
-	# The arms are drawn on top of the world, the same as the weapon: an arm that
-	# clips into a wall the player is standing against is the single most common
-	# first-person artefact, and the fix is the one every game in this genre uses.
-	_set_on_top(self)
-
-	_built = true
-	set_pose(_pose)
-	return GSResult.success(null)
+	return GSResult.fail(GSError.CODE_IO, "No arms model at %s." % model_path)
 
 
 ## True while the support hand is sent somewhere ([method reach]'s `fore`) even though the pose
@@ -239,26 +172,7 @@ func fit_glove_to(weapon: Node) -> Color:
 
 
 func _build_rigged() -> bool:
-	var path := art_provider.rigged_arms_model()
-	if not art_provider.model_exists(path):
-		return false
-	var parts: Array[ZeeRiggedArm] = []
-	for arm_name in ["arm-right", "arm-left"]:
-		var model := art_provider.instantiate(path)
-		if model == null:
-			return false
-		var arm := ZeeRiggedArm.new()
-		arm.name = arm_name
-		arm.detail = arm_detail
-		add_child(arm)
-		if not arm.setup(model, glove_color, sleeve_color, view_layer):
-			arm.queue_free()
-			model.queue_free()
-			return false
-		parts.append(arm)
-	_right = parts[0]
-	_left = parts[1]
-	return true
+	return GSSimRigHooks.arm_rigged(self, true)
 
 
 # --- Gloves -----------------------------------------------------------------
@@ -266,42 +180,7 @@ func _build_rigged() -> bool:
 ## One arm: a gloved hand (never stretched) and a faceted sleeve stretched from the wrist to
 ## the shoulder.
 func _build_glove_arm(arm_name: String) -> Node3D:
-	var arm := Node3D.new()
-	arm.name = arm_name
-	add_child(arm)
-
-	var hand := MeshInstance3D.new()
-	hand.name = "Hand"
-	hand.mesh = Glove.mesh()
-	hand.material_override = Glove.flat(glove_color, 0.85)
-	arm.add_child(hand)
-
-	var sleeve := MeshInstance3D.new()
-	sleeve.name = "Sleeve"
-	var tube := CylinderMesh.new()
-	# Six sides, so the sleeve is shaded in facets the way the blocky world is, rather than
-	# a smooth tube that reads as plastic.
-	tube.radial_segments = 6
-	tube.rings = 1
-	tube.height = 1.0
-	tube.top_radius = 0.5
-	tube.bottom_radius = 0.46
-	sleeve.mesh = tube
-	sleeve.material_override = Glove.flat(sleeve_color, 0.9)
-	arm.add_child(sleeve)
-
-	var cuff := MeshInstance3D.new()
-	cuff.name = "Cuff"
-	var ring := CylinderMesh.new()
-	ring.radial_segments = 6
-	ring.rings = 1
-	ring.height = 1.0
-	ring.top_radius = 0.5
-	ring.bottom_radius = 0.5
-	cuff.mesh = ring
-	cuff.material_override = Glove.flat(glove_color.lightened(0.12), 0.85)
-	arm.add_child(cuff)
-	return arm
+	return GSSimRigHooks.glove_arm(self, arm_name)
 
 
 # --- Poses ------------------------------------------------------------------
@@ -358,36 +237,11 @@ func _arm_transform(position: Vector3, rotation: Vector3) -> Transform3D:
 # --- Internals --------------------------------------------------------------
 
 func _find_named(node: Node, wanted: String) -> Node3D:
-	if node.name == wanted and node is Node3D:
-		return node
-
-	for child in node.get_children():
-		var found := _find_named(child, wanted)
-		if found != null:
-			return found
-
-	return null
+	return GSSimRigHooks.arm_part(node, wanted)
 
 
 func _apply_skin(root: Node) -> void:
-	if not ResourceLoader.exists(skin):
-		GSLog.warn(CHANNEL, "no arm skin at that path", {"skin": skin})
-		return
-
-	var texture: Variant = load(skin)
-
-	if not (texture is Texture2D):
-		GSLog.warn(CHANNEL, "the arm skin is not a texture", {"skin": skin})
-		return
-
-	for mesh in HandReach.meshes(root):
-		# An override on the instance rather than an edit to the material: the material
-		# came off a shared imported mesh, and writing to it would recolour every other
-		# instance of the same model in the scene, including the third-person one.
-		var material := StandardMaterial3D.new()
-		material.albedo_texture = texture
-		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-		mesh.material_override = material
+	GSSimRigHooks.arm_skin(self, root)
 
 
 ## Draws a part so it reads as a view model without breaking its own depth.
@@ -408,26 +262,7 @@ func _apply_skin(root: Node) -> void:
 ## camera and composites the result — which is the real fix, is more machinery than a
 ## weapons pack should impose, and needs no change here to adopt.
 func _set_on_top(root: Node) -> void:
-	for mesh in HandReach.meshes(root):
-		mesh.sorting_offset = 100.0
-		# A view model casts no shadow: drawn near the camera at under life size, it would leave a large
-		# smear on the ground ahead of the player; the world model casts the shadow others see.
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		var material: Material = mesh.material_override
-		if material == null:
-			# Duplicated, not new: a fresh material turns the model flat white, and the imported one is shared with the world model.
-			var source := mesh.get_active_material(0)
-			material = (source as StandardMaterial3D).duplicate() \
-				if source is StandardMaterial3D else StandardMaterial3D.new()
-			mesh.material_override = material
-
-		# Receives no world shadow, for ZeeViewModel._set_on_top's reason.
-		if material is BaseMaterial3D:
-			(material as BaseMaterial3D).disable_receive_shadows = true
-
-		if view_layer > 0:
-			mesh.layers = 1 << (view_layer - 1)
+	GSSimRigHooks.arm_top(self, root)
 
 
 func describe() -> Dictionary:

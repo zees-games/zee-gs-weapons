@@ -116,30 +116,7 @@ func _build_structure() -> void:
 
 
 func _build_arms() -> void:
-	if arms_ref != null:
-		var found := arms_ref.resolve(self)
-		if found.ok and found.value is ZeeViewArms:
-			_arms = found.value
-			_arms.build()
-			return
-
-	_arms = ZeeViewArms.new()
-	_arms.view_layer = view_layer
-	_arms.name = "Arms"
-	_arms.skin = arm_skin
-	# Under Animated so the hands move with the gun (a reload would otherwise slide it out of them).
-	# Not under Aim: carried rigidly to the sight, the shoulders went with the gun; they reach for the aimed hands each frame (_place_hands).
-	_animated.add_child(_arms)
-
-	var res := _arms.build()
-
-	if not res.ok:
-		# Not fatal, and not even an error: a rig with no hands still draws the weapon,
-		# which is what a great many games in this genre ship anyway.
-		GSLog.info(
-			CHANNEL, "no first-person hands; drawing the weapon alone",
-			{"why": res.error.message}
-		)
+	GSSimRigHooks.hand_arms(self, true)
 
 
 # --- Weapons ----------------------------------------------------------------
