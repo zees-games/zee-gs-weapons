@@ -86,7 +86,6 @@ var _wall_cache: Dictionary = {}
 ## Weapon id -> its [method aim_row_for] answer, emptied with [member _wall_cache].
 var _aim_rows: Dictionary = {}
 
-static var _native_view: RefCounted = GSNativeHooks.make(&"GSSimZeeView", "the first-person gun stays at the hip and does not move")
 ## [method view_row_for] by weapon id, until a value changes.
 var _view_rows: Dictionary = {}
 ## Weapon id (String) -> the `params["ads"]` value [method set_def_row] last took, so the row handed over every tick is checked once.
@@ -161,37 +160,12 @@ func set_value(id: StringName, key: String, value: Variant) -> bool:
 
 ## The effective value of [param key] for [param id]: its override, else the default.
 func value_for(id: StringName, key: String) -> Variant:
-	var sid := String(id)
-	var row: Variant = weapons.get(sid)
-	if row != null and (row as Dictionary).has(key):
-		return (row as Dictionary)[key]
-	var own: Variant = def_rows.get(sid)
-	if own != null and (own as Dictionary).has(key):
-		return (own as Dictionary)[key]
-	if base.has(key):
-		return base[key]
-	return SPECS[key]["default"]
+	return GSSimWeaponViewHooks.value_for(self, id, key)
 
 
 ## Takes a weapon def's `params["ads"]` as that weapon's profile-owned values; keys out of range or unknown are dropped.
 func set_def_row(id: StringName, row: Variant) -> void:
-	var sid := String(id)
-	if _def_src.has(sid) and is_same(_def_src[sid], row):
-		return
-	_def_src[sid] = row
-	_wall_cache.clear()
-	_aim_rows.clear()
-	_view_rows.clear()
-	var clean := {}
-	if row is Dictionary:
-		var scratch := ZeeAdsRules.new()
-		for key: String in (row as Dictionary):
-			if scratch.set_value(&"x", key, (row as Dictionary)[key]):
-				clean[key] = scratch.weapons["x"][key]
-	if clean.is_empty():
-		def_rows.erase(sid)
-	else:
-		def_rows[sid] = clean
+	GSSimWeaponViewHooks.set_def_row(self, id, row)
 
 
 func enabled_for(id: StringName) -> bool:
@@ -315,39 +289,22 @@ func wall_shot_for(id: StringName) -> bool:
 ## push (back, with approach speed), nudge (up and sideways, slow), max (m), floor_look (degrees down before the floor counts), lean (strength of the tilt toward or away from where the gun meets the wall), spread (m, how far above, below and beside the muzzle the lean probes sample) lean_rate (1/s, how fast the lean eases), cast (m, radius of the sphere swept along the gun; 0 = rays only) and impulse (how far walking into the wall and strafing along it shove the gun).
 ## The answer is built once per weapon and shared (read-only) until a value changes.
 func wall_for(id: StringName) -> Dictionary:
-	var sid := String(id)
-	var hit: Variant = _wall_cache.get(sid)
-	if hit != null:
-		return hit
-	var out := {}
-	for i in WALL_KEYS.size():
-		out[WALL_KEYS[i]] = float(value_for(id, WALL_NAMES[i]))
-	out["view_scale"] = view_scale_for(id)
-	out.make_read_only()
-	_wall_cache[sid] = out
-	return out
+	return GSSimWeaponViewHooks.wall_row(self, id)
 
 
 ## What a tick of a rig reads for [param id], for gs-sim's [code]GSSimRigTurn[/code]: `[numbers, wall]` with the numbers
 ## enabled, aim time (0 = the art's), move speed, spread, recoil, quickscope fire minimum, view scale and wall shot, and
 ## [method wall_for]. Kept until a value changes: callers read it and must not change it.
 func aim_row_for(id: StringName) -> Array:
-	var hit: Variant = _aim_rows.get(id)
-	if hit != null:
-		return hit
-	var numbers := PackedFloat64Array([float(enabled_for(id)), aim_time_for(id, 0.0), move_speed_for(id), spread_for(id),
-		recoil_for(id), quickscope_fire_min_for(id), view_scale_for(id), float(wall_shot_for(id))])
-	var out := [numbers, wall_for(id)]
-	_aim_rows[id] = out
-	return out
+	return GSSimWeaponViewHooks.aim_row(self, id)
 
 
 ## What a frame of a view model reads for [param id], for gs-sim's [code]GSSimZeeView[/code]: `[numbers, strafe]` with the
 ## numbers aim time (0 = the art's), sway and where a scope's picture starts, and [method strafe_for]. Kept until a value
 ## changes: callers read it and must not change it. Empty without gs-sim.
-# native-twin: GSSimZeeView.view_row_for
+# native-twin: GSSimWeaponViewHooks.zee_view_row
 func view_row_for(id: StringName) -> Array:
-	return [] if _native_view == null else _native_view.call(&"view_row_for", self, _view_rows, id)  # perf-lint: allow dynamic_call optional native class
+	return GSSimWeaponViewHooks.zee_view_row(self, id)
 
 
 ## This gun's strafe sway: tilt, yaw, aimed and response multipliers that its profile sets; a key left at -1 is absent, so the server's `mp_vm_strafe_*` value applies.
