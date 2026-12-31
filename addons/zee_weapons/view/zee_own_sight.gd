@@ -22,21 +22,7 @@ static var _cache: Dictionary = {}
 ## or the aperture's middle, with `rear` at [param rear_t] along forward; `{}` when the mesh shows no notch, aperture or post.
 ## [param key] (the model path) caches the measurement, which walks every triangle.
 static func measure(weapon: Node, space: Node3D, forward: Vector3, rear_t: float, key: String = "") -> Dictionary:
-	var f := forward.normalized()
-	if f == Vector3.ZERO or absf(f.dot(Vector3.UP)) > 0.5:
-		return {}
-	var cache_key := "%s|%s" % [key, f]
-	var found: Dictionary = _cache[cache_key] if key != "" and _cache.has(cache_key) else _profile(weapon, space, f)
-	if key != "":
-		_cache[cache_key] = found
-	if found.is_empty():
-		return {}
-	var side := Vector3.UP.cross(f).normalized()
-	var at := side * float(found.s) + Vector3.UP * float(found.y)
-	var front_t := float(found.front_t)
-	var rear := minf(rear_t, front_t - 0.05)
-	return {"rear": at + f * rear, "front": at + f * front_t, "back": at + f * float(found.back_t),
-		"kind": found.kind, "post": found.has("post"), "own": true}
+	return GSSimRigHooks.sight_own(weapon, space, forward, rear_t, key, true)
 
 
 ## The sweep: `{kind, y, s, front_t, back_t}` in the forward/side/up frame, or `{}`.

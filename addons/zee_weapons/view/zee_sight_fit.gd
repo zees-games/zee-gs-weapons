@@ -53,17 +53,7 @@ static func _written_line(art: ZeeWeaponArt, weapon: Node3D, holder: Node3D, rea
 ## [param holder], the material on each surface and [param forward]. The measure walks every triangle in GDScript
 ## (27 ms for the SMG), so only the first equip pays it; any change of key gives a fresh walk. A copy is returned.
 static func measure(weapon: Node, holder: Node3D, forward: Vector3) -> Dictionary:
-	var key := _measure_key(weapon, holder, forward)
-	if not _measured.has(key):
-		if defer_measure and job_ready():
-			var iron: Script = IronSight
-			var job: RefCounted = iron.call(&"measure_job", weapon, holder, forward)
-			# The first step reads the mesh now, while the nodes stand; the walk goes on in later frames.
-			var _done: bool = job.call(&"step", 0)
-			deferred.append([key, job])
-			return {}
-		_measured[key] = IronSight.measure(weapon, holder, forward)
-	return (_measured[key] as Dictionary).duplicate(true)
+	return GSSimRigHooks.sight_zee_measure(weapon, holder, forward)
 
 
 ## True when measures may be stepped: [member sight_job] is on and gs-weapon has [code]IronSight.measure_job[/code].
@@ -85,48 +75,12 @@ static func store(key: Array, job: RefCounted) -> void:
 
 ## The inputs of [method IronSight.measure], in the order its walk visits the meshes.
 static func _measure_key(weapon: Node, holder: Node3D, forward: Vector3) -> Array:
-	var key: Array = [forward]
-	var stack: Array[Node] = [weapon]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		stack.append_array(n.get_children())
-		var mi := n as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		var to_space := Transform3D.IDENTITY
-		var walk: Node = mi
-		while walk != null and walk != holder:
-			if walk is Node3D:
-				to_space = (walk as Node3D).transform * to_space
-			walk = walk.get_parent()
-		key.append(mi.mesh)
-		key.append(to_space)
-		for s in mi.mesh.get_surface_count():
-			key.append(mi.get_active_material(s))
-	return key
+	return GSSimRigHooks.sight_zee_key(weapon, holder, forward)
 
 
 ## A glowing dot of [param radius] (model metres) just behind the post's tip on [param line], its top on the line.
 static func _dot(line: Dictionary, forward: Vector3, radius: float) -> Node3D:
-	var root := Node3D.new()
-	root.name = "OwnSight"
-	var dot := MeshInstance3D.new()
-	dot.name = DOT_NAME
-	var sphere := SphereMesh.new()
-	sphere.radius = radius
-	sphere.height = radius * 2.0
-	sphere.radial_segments = 12
-	sphere.rings = 6
-	dot.mesh = sphere
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(DOT_COLOR, 0.0)
-	dot.material_override = material
-	dot.position = (line.front as Vector3) - forward.normalized() * radius * 1.2 - Vector3.UP * radius
-	dot.visible = false
-	root.add_child(dot)
-	return root
+	return GSSimRigHooks.sight_dot(line, forward, radius)
 
 
 ## Cuts the see-through hole of [method cone_for] out of [param roots]; a red-dot sight returns its dot, lens and rim to add under the holder, else null.
