@@ -250,16 +250,7 @@ func equip(art: ZeeWeaponArt) -> GSResult:
 
 ## Draws [param fitting]'s attachments on the weapon in hand, and moves the muzzle and the sight line to suit.
 func set_fitting(fitting: GSWeaponFitting) -> void:
-	_fitting = fitting.duplicate_fitting() if fitting != null else null
-	if _weapon == null:
-		return
-	_dress()
-	_muzzle = _measure_muzzle(_art)
-	if _sight != null:
-		_sight.queue_free()
-		_sight = null
-	_fit_sight(_art)
-	_apply_aim(_ease(_aim_fraction))
+	GSSimRigHooks.zee_set_fitting(self, fitting, false)
 
 
 func _dress() -> void:

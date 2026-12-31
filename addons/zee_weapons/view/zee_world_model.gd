@@ -314,12 +314,7 @@ func equip(art: ZeeWeaponArt) -> GSResult:
 
 ## Draws [param fitting]'s attachments on the weapon in hand, and moves the muzzle to the suppressor's end.
 func set_fitting(fitting: GSWeaponFitting) -> void:
-	_reset_slot()
-	_fitting = fitting.duplicate_fitting() if fitting != null else null
-	if _weapon == null or _art == null:
-		return
-	_dressed = Dress.apply(_weapon, _fitting, _art.model_forward, _dressed)
-	_apply_shadows()
+	GSSimRigHooks.zee_set_fitting(self, fitting, true)
 
 
 ## Follows a carrier's replicated [code]net_fitted[/code] [param code]; needs [member attachments] to decode it.

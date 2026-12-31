@@ -35,39 +35,7 @@ static func ensure_sockets(weapon: Node3D, art: ZeeWeaponArt) -> void:
 
 ## Replaces [param before] with [param fitting]'s models on [param weapon]'s sockets; a mount with no socket or no art draws nothing.
 static func apply(weapon: Node3D, fitting: GSWeaponFitting, forward: Vector3, before: Dictionary) -> Dictionary:
-	clear(before)
-	var out := {"parts": [], "hidden": [], "reach": 0.0, "scoped": false, "zoom": 0.0, "line": {}}
-	if weapon == null or fitting == null:
-		return out
-	var f := forward.normalized()
-	for mount in fitting.mounts():
-		var entry := ZeeAttachmentArt.of(fitting.attachment_on(mount))
-		var socket := weapon.find_child(String(ZeeAttachmentArt.socket_name(mount)), true, false) as Node3D
-		var part := ZeeModelCache.instantiate(str(entry.get("path", ""))) if socket != null else null
-		if part == null:
-			continue
-		socket.add_child(part)
-		out.parts.append(part)
-		for hide: StringName in entry.get("hides", []):
-			var node := weapon.find_child(String(hide), true, false) as Node3D
-			if node != null:
-				node.visible = false
-				out.hidden.append(node)
-		if mount == GSWeaponAttachment.MOUNT_MUZZLE:
-			out.reach = muzzle_reach_in(weapon, part, f)
-		var aim: StringName = entry.get("aim", &"")
-		# A kit optic has no `*_glass` mesh: its own bounds are the tube to look through.
-		var glass: Node3D = _glass_of(part)
-		if glass == null:
-			glass = part
-		if aim != &"":
-			var box := _bounds(glass, weapon)
-			var middle := box.get_center()
-			middle -= f * middle.dot(f)
-			out.line = {"rear": middle + f * _near_end(box, f), "front": middle + f * _far_end(box, f)}
-			out.scoped = aim == &"scoped"
-			out.zoom = float(entry.get("zoom", 0.0))
-	return out
+	return GSSimRigHooks.zee_dress(weapon, fitting, forward, before)
 
 
 ## How far along [param forward] a muzzle attachment's mesh ends, in [param weapon]'s space; the one measure client and server share.
@@ -80,29 +48,7 @@ static var _reach_cache: Dictionary = {}
 
 ## The muzzle attachment's reach on [param art] for [param fitting], measured once per model and attachment (a server draws nothing).
 static func muzzle_reach(art: ZeeWeaponArt, fitting: GSWeaponFitting) -> float:
-	if art == null or fitting == null or not fitting.mounts().has(GSWeaponAttachment.MOUNT_MUZZLE):
-		return 0.0
-	var entry := ZeeAttachmentArt.of(fitting.attachment_on(GSWeaponAttachment.MOUNT_MUZZLE))
-	var path := str(entry.get("path", ""))
-	var key := "%s|%s|%s" % [art.model_path, path, art.model_forward]
-	if _reach_cache.has(key):
-		return _reach_cache[key]
-	var reach := 0.0
-	var measured := false
-	var weapon := ZeeModelCache.instantiate(art.model_path)
-	ensure_sockets(weapon as Node3D, art)
-	var socket := weapon.find_child(String(ZeeAttachmentArt.socket_name(GSWeaponAttachment.MOUNT_MUZZLE)), true, false) as Node3D if weapon != null else null
-	var part := ZeeModelCache.instantiate(path) if socket != null else null
-	if part != null:
-		socket.add_child(part)
-		reach = muzzle_reach_in(weapon, part, art.model_forward)
-		measured = true
-	if weapon != null:
-		weapon.free()
-	# A failed load may succeed later (asset root set after first call); only successes are cached.
-	if measured:
-		_reach_cache[key] = reach
-	return reach
+	return GSSimRigHooks.zee_reach(art, fitting)
 
 
 ## Frees what [method apply] added and shows what it hid.
