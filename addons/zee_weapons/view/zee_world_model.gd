@@ -341,23 +341,7 @@ func equipped() -> StringName:
 
 ## Where this weapon's muzzle is in the world, for an effect a watcher can see.
 func muzzle_transform() -> Transform3D:
-	if _weapon == null or _art == null:
-		return global_transform
-
-	var distance := _art.muzzle_distance
-
-	if distance <= 0.0:
-		distance = art_provider.muzzle_distance(_art.model_path, _art.model_forward)
-
-	distance = maxf(distance, float(_dressed.get("reach", 0.0)))
-
-	# The weapon carries the pose's hand scale; the point does, the flash's size must not
-	# (a scaled basis drew the flash several times its size on a watched figure).
-	var at := _weapon.global_transform * Transform3D(
-		Basis.IDENTITY,
-		_art.model_forward.normalized() * distance + _art.muzzle_offset
-	)
-	return Transform3D(at.basis.orthonormalized(), at.origin)
+	return GSSimRigHooks.zee_muzzle(self, true)
 
 
 # --- Being told what happened -----------------------------------------------
@@ -391,23 +375,7 @@ func on_fired(
 	kind: int = ZeeWeaponNet.KIND_SHOT,
 	with_effects: bool = true
 ) -> void:
-	if not is_finite(recoil.x):
-		return
-	match kind:
-		ZeeWeaponNet.KIND_SWING:
-			swing()
-		ZeeWeaponNet.KIND_THROW:
-			throw()
-		_:
-			if _slot >= 0:
-				_awake_by.call(&"kick", _slot, recoil.x * 0.008 * RECOIL_SHARE, 0.08)  # perf-lint: allow dynamic_call optional native class, once a shot
-			else:
-				_kick = minf(_kick + recoil.x * 0.008 * RECOIL_SHARE, 0.08)
-
-	if with_effects and effects and is_inside_tree() and not _carrier_draws_its_own():
-		if _charge_fx != null:
-			_charge_fx.note_fired()
-		_shot_fx().play_remote(kind, muzzle_transform(), muzzle_direction(), _id, _last_charge)
+	GSSimRigHooks.zee_fired(self, recoil, kind, with_effects)
 
 
 ## Plays [constant SWING_KEYS] from the top: what [method on_fired] does with a swing. A swing

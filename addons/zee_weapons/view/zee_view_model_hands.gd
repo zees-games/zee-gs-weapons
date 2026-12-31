@@ -89,10 +89,8 @@ func _build_feed_keys(art: ZeeWeaponArt) -> PackedFloat64Array:
 
 ## Where the muzzle is right now in world space, for a flash, a tracer and a shell; the simulation never reads it.
 func muzzle_transform() -> Transform3D:
-	if _weapon == null:
-		return global_transform
+	return GSSimRigHooks.zee_muzzle(self, false)
 
-	return _weapon.global_transform * Transform3D(Basis.IDENTITY, _muzzle)
 
 ## 0 at the hip to 1 at full aim.
 func aim_fraction() -> float:

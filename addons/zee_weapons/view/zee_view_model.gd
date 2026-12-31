@@ -359,17 +359,7 @@ func ejects() -> bool:
 ## Where the ejection port is right now, in world space: the receiver's right side, 45% from stock to muzzle, measured from the mesh bounds.
 ## The basis is the weapon's, unscaled (+X out of the right side, +Y up, -Z to the muzzle). Effects only.
 func eject_transform() -> Transform3D:
-	if _weapon == null:
-		return global_transform
-
-	var box := HandReach.bounds_in(_weapon, _weapon)
-	if box.size == Vector3.ZERO:
-		return _weapon.global_transform
-
-	var f := _art.eject_port if _art != null and _art.eject_port != Vector3.ZERO else Vector3(0.9, 0.72, 0.55)
-	var local := Vector3(box.end.x * f.x, box.position.y + box.size.y * f.y, box.position.z + box.size.z * f.z)
-	var world := _weapon.global_transform
-	return Transform3D(world.basis.orthonormalized(), world * local)
+	return GSSimRigHooks.zee_port(self)
 
 
 # --- Being told what happened -----------------------------------------------
@@ -385,18 +375,7 @@ func set_kick_params(params: Dictionary) -> void:
 
 ## A use produced [param outcome].
 func on_used(outcome: GSWeaponOutcome) -> void:
-	if outcome == null or not outcome.used:
-		return
-
-	_pose.fire_interval = fire_interval
-	_pose.punch(outcome.recoil, outcome.recoil_signed)
-	if _belt != null and outcome.kind == GSWeaponOutcome.KIND_SHOT:
-		_belt.step()
-	match outcome.kind:
-		GSWeaponOutcome.KIND_SWING:
-			_pose.swing()
-		GSWeaponOutcome.KIND_THROW:
-			_pose.throw()
+	GSSimRigHooks.zee_used(self, outcome)
 
 
 ## Recoil with no outcome to hand, for a remote player whose shots arrive as a counter.

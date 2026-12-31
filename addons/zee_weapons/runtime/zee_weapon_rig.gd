@@ -392,33 +392,7 @@ func _context_for(tick: int) -> GSWeaponContext:
 
 
 func _record_use(outcome: GSWeaponOutcome) -> void:
-	fire_seq += 1
-	fire_kind = ZeeWeaponNet.kind_number(outcome.kind)
-
-	if not _replaying:
-		used.emit(outcome)
-
-		if _view != null:
-			var shot_def := arsenal.current_def()
-			if shot_def != null and shot_def.use_interval_ticks > 0:
-				_view.fire_interval = float(arsenal.ticks_for(shot_def, shot_def.use_interval_ticks)) / float(tick_rate)
-			_view.on_used(outcome)
-
-		if _fx != null:
-			var def := arsenal.current_def()
-			var weapon_id: StringName = def.id if def != null else &""
-			_fx.first_person_flash_scale = _view.flash_scale()
-			_fx.rail_charge = charge_shown
-			_view.note_fired()
-			_fx.play_use(outcome, _view.muzzle_transform(), weapon_id)
-			if outcome.kind == GSWeaponOutcome.KIND_SHOT and _view.has_method(&"ejects") and _view.ejects():
-				_fx.play_eject(_view.eject_transform(), weapon_id, _view.eject_speed() if _view.has_method(&"eject_speed") else 1.0)
-
-		if _world != null:
-			# The world model draws the shot itself only when nothing here did.
-			_world.on_fired(
-				outcome.recoil, ZeeWeaponNet.kind_number(outcome.kind), effects and _fx == null
-			)
+	GSSimRigHooks.record_use(self, outcome)
 
 
 ## Everything that has to travel and everything a rollback has to restore.
