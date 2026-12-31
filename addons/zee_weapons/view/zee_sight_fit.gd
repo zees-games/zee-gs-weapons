@@ -40,46 +40,7 @@ static var deferred: Array = []
 ## `{line, aim, sight}` for [param art] on [param weapon] under [param holder] (`sight` a node to add under the holder, or
 ## null), or `{}` when the weapon aims at its written hold. [param near] is the camera's near plane plus its margin.
 static func fit(art: ZeeWeaponArt, weapon: Node3D, holder: Node3D, dressed_line: Dictionary, near: float, dot_degrees: float) -> Dictionary:
-	if not (art.iron_sight or art.sight_own) or not art.aim_enabled or art.aim_scoped or weapon == null:
-		return {}
-	var basis := art.orientation().scaled(Vector3.ONE * art.view_scale)
-	# Marks a modeller placed win over anything read off the mesh.
-	var line := IronSight.from_marks(weapon, holder, art.model_forward)
-	if not line.is_empty():
-		line.merge(dressed_line, true)
-	elif not dressed_line.is_empty():
-		# A fitted optic with no marks: look through it, the eye kept back past the gun's own back end.
-		var measured := measure(weapon, holder, art.model_forward)
-		line = {"back": measured.get("back", dressed_line.rear)}
-		line.merge(dressed_line, true)
-	elif art.sight_own:
-		# The rear point stays where the written hold had it, so the eye keeps its distance from the gun.
-		var written := basis.inverse() * (Vector3(0.0, 0.0, -art.aim_eye_relief) - art.aim_offset)
-		if art.sight_written:
-			line = _written_line(art, weapon, holder, written)
-		else:
-			line = OwnSight.measure(weapon, holder, art.model_forward, written.dot(art.model_forward.normalized()), art.model_path)
-	var built := false
-	if line.is_empty():
-		if not art.iron_sight:
-			return {}
-		line = measure(weapon, holder, art.model_forward)
-		built = true
-	if line.is_empty():
-		return {}
-	# The eye stands back far enough to keep the gun's back end past the near plane (a clip plane slices).
-	var behind := maxf(0.0, (basis * (line.back as Vector3)).z - (basis * (line.rear as Vector3)).z)
-	var relief := maxf(art.aim_eye_relief, behind + near)
-	# The ring is sized to how far out it ends up, so a toy blaster and a real-sized rifle read alike.
-	var span := absf((basis * (line.front as Vector3)).z - (basis * (line.rear as Vector3)).z)
-	var sight: Node3D = null
-	if built:
-		var ring := (relief + span) * tan(deg_to_rad(IronSight.RING_DEGREES)) / art.view_scale
-		line = IronSight.with_ring(line, clampf(ring, IronSight.RING_FIT_MIN, IronSight.RING_FIT_MAX))
-		sight = IronSight.build(line, art.model_forward)
-	elif line.get("post", false) and dot_degrees > 0.0:
-		sight = _dot(line, art.model_forward, (relief + span) * tan(deg_to_rad(dot_degrees)) / art.view_scale)
-	return {"line": line, "aim": Transform3D(basis, Vector3(0.0, 0.0, -relief) - basis * (line.rear as Vector3)), "sight": sight}
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"fit_sight", art, weapon, holder, dressed_line, near, dot_degrees, true)
 
 
 ## The sight line straight through [param rear], the point the art names on its own sight.

@@ -140,25 +140,7 @@ func _aim_target() -> Transform3D:
 
 ## Fits [param art]'s sight on the mesh just built (see zee_sight_fit.gd) and keeps the aim hold that puts it through the eye.
 func _fit_sight(art: ZeeWeaponArt) -> void:
-	_sight_line = {}
-	var camera := get_parent() as Camera3D
-	var near := (camera.near if camera != null else 0.05) + NEAR_MARGIN
-	var dot := ads_rules.sight_dot_for(art.id) if ads_rules != null else float(ZeeAdsRules.SPECS["sight_dot"]["default"])
-	var fitted := SightFit.fit(art, _weapon, _holder, _dressed.get("line", {}), near, dot)
-	if not fitted.is_empty():
-		_sight_line = fitted.line
-		_sight_aim = fitted.aim
-		_sight = fitted.sight
-	var roots: Array = [_weapon]
-	roots.append_array(_dressed.get("parts", []))
-	var red := SightFit.cut(art, ads_rules, roots, _holder, _aim_target(), _sight_line)
-	if red != null and _sight != null:
-		_sight.add_child(red)
-	elif red != null:
-		_sight = red
-	if _sight != null:
-		_holder.add_child(_sight)
-		_set_on_top(_sight)
+	ClassDB.class_call_static(&"GSSimRigHooks", &"model_sight", self, art, true)
 
 
 ## The sight's rear and front points this frame in the camera's space (before the hands' lens), as `{rear, front}`; empty without a sight.
