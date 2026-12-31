@@ -60,40 +60,7 @@ static func build_all() -> Array[Node3D]:
 
 ## The part named [param part] (tagged with it as the `part` meta), or null for a name this file does not know.
 static func build(part: StringName) -> Node3D:
-	var node: Node3D = null
-	if _registered.has(part):
-		node = _registered[part].call(part) as Node3D
-		if node != null:
-			node.set_meta(&"part", part)
-		return node
-	match part:
-		CELL:
-			node = cell()
-		AMMO_BOX:
-			node = ammo_box()
-		BOX_MAGAZINE:
-			node = box_magazine()
-		&"casing":
-			node = _cartridge(0.006, 0.026, false)
-		&"round":
-			node = _cartridge(0.006, 0.030, true)
-		&"shell":
-			node = _shell()
-		&"grenade":
-			node = _grenade(true)
-		&"grenade_case":
-			node = _grenade(false)
-		&"rocket":
-			node = _rocket()
-		&"speedloader":
-			node = _speedloader()
-		&"clip":
-			node = _clip()
-		&"belt":
-			node = _belt()
-	if node != null:
-		node.set_meta(&"part", part)
-	return node
+	return GSSimRigHooks.reload_part(part, true)
 
 
 static func _brass() -> StandardMaterial3D:

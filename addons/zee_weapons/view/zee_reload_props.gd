@@ -15,14 +15,7 @@ var _nodes: Dictionary = {}
 
 ## The part of track [param i], asked for when it is first in sight; null for a part nobody builds.
 func _build(i: int) -> Node3D:
-	var node := ReloadParts.build(seq.props[i].part)
-	if node == null:
-		return null
-	add_child(node)
-	if on_top.is_valid():
-		on_top.call(node)
-	_nodes[i] = node
-	return node
+	return GSSimRigHooks.reload_track(self, i, true)
 
 
 ## How many parts named [param part] are drawn now; every part when empty.
