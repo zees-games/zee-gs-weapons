@@ -43,35 +43,7 @@ func is_ready() -> bool:
 
 ## Builds the manager, player and enclosure once. False when gs-audio is missing or a stock shot fails to register.
 func setup(send_bus: StringName) -> bool:
-	if _ready_ok:
-		return true
-	if not available():
-		return false
-	_stock = load(SHOT_STOCK)
-	manager = (load(MANAGER) as GDScript).new()
-	manager.set(&"catalogue", (load(CATALOGUE) as GDScript).new())
-	manager.set(&"register_as_service", false)
-	manager.set(&"apply_mixer_to_buses", false)
-	manager.set(&"limit_master", false)
-	add_child(manager)
-	var made: GSResult = manager.call(&"setup")
-	if not made.ok:
-		GSLog.warn(CHANNEL, "the audio manager did not start", {"cause": str(made)})
-		return false
-	enclosure = (load(ENCLOSURE) as GDScript).new()
-	enclosure.set(&"send_bus", send_bus)
-	add_child(enclosure)
-	player = (load(PLAYER) as GDScript).new()
-	player.set(&"manager", manager)
-	player.set(&"enclosure", enclosure)
-	add_child(player)
-	for weapon_class in STOCK_CLASSES:
-		var res: GSResult = player.call(&"register", _stock.call(&"shot", weapon_class))
-		if not res.ok:
-			GSLog.warn(CHANNEL, "a stock shot did not register", {"class": weapon_class, "cause": str(res)})
-			return false
-	_ready_ok = true
-	return true
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"zee_layer_setup", self, send_bus)
 
 
 ## Plays a shot of [param weapon_class] at [param at], heard from [param listener]; false when it could not, and the caller plays its single sound.

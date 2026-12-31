@@ -73,68 +73,25 @@ func play_reload_shell(at: Vector3) -> void:
 
 ## The case landing, a little after it left the port.
 func _schedule_casing(at: Vector3, delay: float) -> void:
-	var now := Time.get_ticks_msec()
-	if not sounds or not is_inside_tree() or now - _last_casing_msec < CASING_GAP_MSEC:
-		return
-	_last_casing_msec = now
-	var timer := get_tree().create_timer(0.38 + delay)
-	timer.timeout.connect(_play_casing.bind(at))
+	ClassDB.class_call_static(&"GSSimRigHooks", &"zee_schedule_case", self, at, delay)
 
 
 func _play_casing(at: Vector3) -> void:
-	if is_inside_tree():
-		_play(ZeeWeaponSound.stream(ZeeWeaponSound.CASING), at - Vector3(0.0, 1.2, 0.0), -2.0)
+	ClassDB.class_call_static(&"GSSimRigHooks", &"zee_case", self, at)
 
 
 func _report(id: StringName, kind: StringName, at: Vector3) -> void:
-	if not sounds or kind == GSWeaponOutcome.KIND_NONE:
-		return
-	if shot_sound.is_valid() and bool(shot_sound.call(id, kind, at, roof != null and bool(roof.get(&"roofed")))):
-		return
-	if _layered(id, kind, at):
-		return
-
-	var heard: AudioStream = null
-	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
-	if camera != null and camera.global_position.distance_to(at) > FAR_METRES:
-		heard = ZeeWeaponSound.far_for(id, kind)
-
-	_play(heard if heard != null else ZeeWeaponSound.stream_for(id, kind), at, 0.0)
-	_play_tail(id, kind, at)
+	ClassDB.class_call_static(&"GSSimRigHooks", &"zee_report", self, id, kind, at)
 
 
 ## Plays the layered shot for a gun class that has one; false leaves the single sound to the caller.
 func _layered(id: StringName, kind: StringName, at: Vector3) -> bool:
-	if not layered_shots or not is_inside_tree():
-		return false
-	if ZeeShotLayers.shot_class(ZeeWeaponSound.class_for(id, kind)) == &"":
-		return false
-	if _layers == null:
-		if not ZeeShotLayers.available():
-			layered_shots = false
-			return false
-		_layers = ZeeShotLayers.new()
-		add_child(_layers)
-		if not _layers.setup(bus):
-			layered_shots = false
-			return false
-	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
-	var listener := camera.global_position if camera != null else at
-	if not _layers.fire(ZeeWeaponSound.class_for(id, kind), at, listener):
-		return false
-	heard.emit(ZeeWeaponSound.stream_for(id, kind))
-	return true
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"zee_layered", self, id, kind, at)
 
 
 ## Indoors the class's distant recording follows the report, [constant GSWeaponSound.TAIL_DELAY] late.
 func _play_tail(id: StringName, kind: StringName, at: Vector3) -> void:
-	var indoors := roof != null and bool(roof.get(&"roofed"))
-	var tail := GSWeaponSound.pick_tail(ZeeWeaponSound.class_for(id, kind), indoors, randi())
-	if tail == null or not is_inside_tree():
-		return
-	await get_tree().create_timer(GSWeaponSound.TAIL_DELAY).timeout
-	if is_instance_valid(self) and is_inside_tree():
-		_play(tail, at, GSWeaponSound.TAIL_GAIN_DB)
+	ClassDB.class_call_static(&"GSSimRigHooks", &"zee_tail", self, id, kind, at)
 
 
 ## Builds one report voice, idle and parked. Also what [method prewarm_voices] calls.
