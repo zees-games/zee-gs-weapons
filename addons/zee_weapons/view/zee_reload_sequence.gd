@@ -74,31 +74,7 @@ func compose(art: ZeeWeaponArt, anchors: Dictionary, magazine: int, left: int, s
 
 
 func _magazine(part: StringName, pistol: bool) -> void:
-	var gun := &"lift" if pistol else &"tilt"
-	_add(&"tilt", 0.09, gun, &"fore")
-	_add(&"grab", 0.07, gun, &"well", Vector3(0.0, -0.03, 0.0))
-	_add(&"mag_out", 0.11, gun, &"below")
-	_add(&"pouch", 0.15, gun, &"pouch")
-	_add(&"rise", 0.12, gun, &"below", Vector3(0.0, 0.08, -0.04))
-	_add(&"mag_in", 0.09, gun, &"well", Vector3(0.0, -0.035, 0.0))
-	_add(&"seat", 0.05, gun, &"well", Vector3(0.0, -0.025, 0.0))
-	if empty and style != &"cell":
-		if pistol:
-			_add(&"slide", 0.08, &"cant", &"bolt", Vector3(0.0, 0.02, 0.0))
-			_add(&"slide_back", 0.07, &"cant", &"bolt", Vector3(0.0, 0.02, 0.07))
-		else:
-			_add(&"charge", 0.08, &"cant", &"fore", Vector3.ZERO, &"bolt")
-			_add(&"charge_back", 0.07, &"cant", &"fore", Vector3.ZERO, &"bolt", Vector3(0.0, 0.0, 0.08))
-	_add(&"return", 0.10, &"settle", &"fore")
-	_add(&"rest", 0.06, &"rest", &"fore")
-	own_out = [_t0(&"grab"), _t1(&"seat")]
-	var old_track: Array = [[_t0(&"mag_out"), _t1(&"mag_out"), "hand", Vector3.ZERO, 0]]
-	if empty:
-		old_track = [[_t0(&"mag_out"), _t1(&"mag_out") + 0.08, "fall", _anchors[&"well"], 0]]
-	else:
-		old_track.append([_t0(&"pouch"), _mid(&"pouch"), "hand", Vector3.ZERO, 0])
-	props.append({"part": part, "segments": old_track})
-	props.append({"part": part, "segments": [[_mid(&"pouch") + 0.02, _t1(&"seat"), "hand", Vector3.ZERO, 0]]})
+	GSSimRigHooks.reload_magazine(self, part, pistol, true)
 
 
 func _revolver(eject: int, missing: int) -> void:
