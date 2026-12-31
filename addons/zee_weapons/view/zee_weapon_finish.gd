@@ -50,46 +50,18 @@ static func detail(material: BaseMaterial3D, amount: float, scale: float) -> boo
 
 
 static func _grain_roughness(amount: float) -> Texture2D:
-	var ramp := Gradient.new()
-	ramp.set_color(0, Color(1.0 - amount, 1.0 - amount, 1.0 - amount))
-	ramp.set_color(1, Color.WHITE)
-	return _noise_texture("grain_%d" % roundi(amount * 1000.0), GRAIN_SIZE, 2213, 0.06, FastNoiseLite.FRACTAL_FBM, ramp, 0.0)
+	return GSSimRigHooks.finish_map("grain", amount, true)
 
 
 static func _wear_albedo(amount: float) -> Texture2D:
-	var ramp := Gradient.new()
-	var clear_grime := Color(DETAIL_GRIME, DETAIL_GRIME, DETAIL_GRIME, 0.0)
-	var clear_wear := Color(DETAIL_WEAR, 0.0)
-	ramp.set_color(0, Color(clear_grime, amount * 0.6))
-	ramp.set_color(1, Color(DETAIL_WEAR, minf(1.0, amount * 2.4)))
-	ramp.add_point(0.4, clear_grime)
-	ramp.add_point(0.8, clear_wear)
-	return _noise_texture("wear_%d" % roundi(amount * 1000.0), DETAIL_SIZE, 4127, 0.035 * 0.7, FastNoiseLite.FRACTAL_RIDGED, ramp, 0.0)
+	return GSSimRigHooks.finish_map("wear", amount, true)
 
 
 ## A seamless noise texture, coloured by [param ramp], or a normal map of strength [param bump] when that is over 0.
 static func _noise_texture(
 	key: String, size: int, noise_seed: int, frequency: float, fractal: FastNoiseLite.FractalType, ramp: Gradient, bump: float
 ) -> Texture2D:
-	if _textures.has(key):
-		return _textures[key]
-	var noise := FastNoiseLite.new()
-	noise.noise_type = FastNoiseLite.TYPE_SIMPLEX_SMOOTH
-	noise.seed = noise_seed
-	noise.frequency = frequency
-	noise.fractal_type = fractal
-	noise.fractal_octaves = 3
-	var texture := NoiseTexture2D.new()
-	texture.width = size
-	texture.height = size
-	texture.seamless = true
-	texture.noise = noise
-	texture.color_ramp = ramp
-	if bump > 0.0:
-		texture.as_normal_map = true
-		texture.bump_strength = bump
-	_textures[key] = texture
-	return texture
+	return GSSimRigHooks.finish_noise(key, size, noise_seed, frequency, fractal, ramp, bump)
 
 
 ## Which kind a material name is, or an empty name when it is not one of these.
