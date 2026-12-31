@@ -107,11 +107,11 @@ static func export_to(root: String) -> GSResult:
 	return GSResult.success(defs.size())
 
 
-## Writes `cfg/addons/<addon>/weapon/<id>.yml` for [param defs] under [param root] from the builders'
+## Writes `cfg/addon/<addon>/weapon/<id>.yml` for [param defs] under [param root] from the builders'
 ## numbers (never from a server's cfg), and copies the hand-written upgrade folders along when
 ## [param root] is not the project. A weapon that has a folder in the project's cfg keeps its folder form.
 static func write_cfg(root: String, addon: String, title: String, defs: Array[GSWeaponDef]) -> GSResult:
-	var rel := "cfg/addons/%s/weapon" % addon
+	var rel := "cfg/addon/%s/weapon" % addon
 	var from := "res://".path_join(rel)
 	var to := root.path_join(rel)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(to))

@@ -179,7 +179,7 @@ func _why(res: GSResult) -> String:
 
 
 func _profile_file(root: String, rel: String, text: String) -> void:
-	var path := root.path_join("addons/zee_weapons/weapon").path_join(rel)
+	var path := root.path_join("addon/zee_weapons/weapon").path_join(rel)
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(path.get_base_dir()))
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	f.store_string(text)

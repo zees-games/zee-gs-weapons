@@ -1,5 +1,5 @@
 # Words for the generated parts of README.md (tools/gen_readme.py). Numbers never go here: every stat in the
-# README is read from weapons/<id>.tres and cfg/addons/zee_weapons/weapon/**/<id>.yml (ticks at 64 Hz).
+# README is read from weapons/<id>.tres and cfg/addon/zee_weapons/weapon/**/<id>.yml (ticks at 64 Hz).
 # order: the README order, by slot (missing ids are appended alphabetically). class: the summary's Class column.
 # no_image: ids with no picture: fists are the bare hands; the others render with a magenta (missing) texture.
 id_prefix: ""

@@ -102,7 +102,7 @@ static func _kept(own: Array[GSWeaponDef]) -> Array[GSWeaponDef]:
 	return out
 
 
-## The config addon name profiles are read under (`cfg/addons/zee_weapons/weapon`).
+## The config addon name profiles are read under (`cfg/addon/zee_weapons/weapon`).
 const ADDON := "zee_weapons"
 ## The game id for the game tier (`cfg/game/<game>/weapon`); empty skips it.
 static var game: String = ""

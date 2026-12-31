@@ -116,7 +116,7 @@ func _profiles() -> void:
 
 	var out := "user://zee_profiles_export"
 	var wrote := ZeeDefExport.write_cfg(out, "zee_weapons", "Zee Weapons", ZeeDefExport.own_weapons())
-	_check("the export writes every profile and the upgrade folders", wrote.ok and FileAccess.file_exists(out.path_join("cfg/addons/zee_weapons/weapon/rifle/rifle.yml")) and FileAccess.file_exists(out.path_join("cfg/addons/zee_weapons/weapon/rifle/upgrades/hot_loads.yml")) and FileAccess.file_exists(out.path_join("cfg/addons/zee_weapons/weapon/pistol.yml")))
+	_check("the export writes every profile and the upgrade folders", wrote.ok and FileAccess.file_exists(out.path_join("cfg/addon/zee_weapons/weapon/rifle/rifle.yml")) and FileAccess.file_exists(out.path_join("cfg/addon/zee_weapons/weapon/rifle/upgrades/hot_loads.yml")) and FileAccess.file_exists(out.path_join("cfg/addon/zee_weapons/weapon/pistol.yml")))
 	ZeeWeaponPack.base_roots = saved_roots
 	_end()
 
