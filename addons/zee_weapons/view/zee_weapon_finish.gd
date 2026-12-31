@@ -98,16 +98,7 @@ static func apply(
 ## mirrors (0.04). A fully metallic surface has only its albedo, so a near-black one (an imported glb with metallic 1 and a
 ## dark base colour, Zombie Zone's MP5) renders solid black. 1 when it cannot be told (emissive, vertex colours).
 static func reflectance(material: BaseMaterial3D) -> float:
-	if material.emission_enabled or material.vertex_color_use_as_albedo:
-		return 1.0
-	var metal := clampf(material.metallic, 0.0, 1.0)
-	if metal > 0.0 and material.metallic_texture != null:
-		metal *= _mean(material.metallic_texture, false, int(material.metallic_texture_channel))
-	var mirrored := 0.04 * (1.0 - metal)
-	# A non-metal clears the bar on this alone; its texture is not read back.
-	if mirrored >= BLACK_BELOW:
-		return 1.0
-	return _albedo(material) + mirrored
+	return GSSimRigHooks.finish_reflectance(material)
 
 
 ## The names of the surfaces under [param model] that would draw black; empty is a good model.
@@ -122,66 +113,19 @@ static func black_surfaces(model: Node) -> PackedStringArray:
 ## Makes every black surface under [param model] readable, in place (the imported material, so every copy of the model
 ## gets it): less metallic, and its own colour raised to [constant LIFT_ALBEDO]. Returns how many it changed.
 static func lift_black(model: Node) -> int:
-	var changed := 0
-	for material in _materials(model):
-		if reflectance(material) >= BLACK_BELOW:
-			continue
-		var albedo := maxf(_albedo(material), 0.0005)
-		material.metallic = minf(material.metallic, LIFT_METAL)
-		if albedo < LIFT_ALBEDO:
-			var tint := material.albedo_color
-			var raised := tint.srgb_to_linear() * (LIFT_ALBEDO / albedo)
-			raised = raised.linear_to_srgb()
-			raised.a = tint.a
-			# A pure black colour stays black however it is scaled.
-			if tint.r + tint.g + tint.b < 0.001:
-				raised = Color(LIFT_ALBEDO, LIFT_ALBEDO, LIFT_ALBEDO, tint.a).linear_to_srgb()
-			material.albedo_color = raised
-		changed += 1
-	return changed
+	return GSSimRigHooks.lift_black(model)
 
 
 static func _materials(model: Node) -> Array[BaseMaterial3D]:
-	var out: Array[BaseMaterial3D] = []
-	var meshes := model.find_children("*", "MeshInstance3D", true, false)
-	if model is MeshInstance3D:
-		meshes.append(model)
-	for node in meshes:
-		var inst := node as MeshInstance3D
-		if inst.mesh == null:
-			continue
-		for i in inst.mesh.get_surface_count():
-			var material := inst.get_active_material(i) as BaseMaterial3D
-			if material != null and not out.has(material):
-				out.append(material)
-	return out
+	return GSSimRigHooks.finish_materials(model)
 
 
 static func _albedo(material: BaseMaterial3D) -> float:
-	var tint := material.albedo_color.srgb_to_linear()
-	var value := tint.get_luminance()
-	if material.albedo_texture != null:
-		value *= _mean(material.albedo_texture, true, 0)
-	return value
+	return GSSimRigHooks.finish_albedo(material)
 
 
 ## The mean of a texture: linear luminance for a colour one, else the mean of [param channel]. 1 when it cannot be read.
 static func _mean(texture: Texture2D, colour: bool, channel: int) -> float:
-	var key := "%d:%s:%d" % [texture.get_instance_id(), colour, channel]
-	if _means.has(key):
-		return _means[key]
-	var image := texture.get_image()
-	if image == null or image.is_empty() or (image.is_compressed() and image.decompress() != OK):
-		return 1.0
-	var total := 0.0
-	for y in MEAN_SAMPLES:
-		for x in MEAN_SAMPLES:
-			var texel := image.get_pixel(
-					x * image.get_width() / MEAN_SAMPLES, y * image.get_height() / MEAN_SAMPLES)
-			if colour:
-				total += texel.srgb_to_linear().get_luminance()
-			else:
-				total += texel[mini(channel, 3)]
-	var mean := total / (MEAN_SAMPLES * MEAN_SAMPLES)
-	_means[key] = mean
-	return mean
+	return GSSimRigHooks.finish_mean(texture, colour, channel)
+
+

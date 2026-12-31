@@ -211,35 +211,7 @@ static func late_pending() -> bool:
 ## simulation one. It is logged once per path, at WARN, because somebody should
 ## eventually look.
 static func instantiate(path: String) -> Node3D:
-	var res := scene(path)
-
-	if not res.ok:
-		# Still on its way: the view that asked tries again once the group is mounted.
-		if not late_pending() and not _complained.has(path):
-			_complained[path] = true
-			GSLog.warn(
-				CHANNEL,
-				"could not load a weapon model; the weapon will be invisible",
-				{"path": path, "why": res.error.message}
-			)
-		return null
-
-	var made: Node = (res.value as PackedScene).instantiate()
-
-	if made is Node3D:
-		# Once per model: the materials are the imported resources, shared by every copy.
-		if not _lifted.has(path):
-			_lifted[path] = true
-			ZeeWeaponFinish.lift_black(made)
-		return made
-
-	# A .glb always instantiates as a Node3D. A .tscn a game substituted might not, and
-	# adding a Control to a 3D rig is a crash several frames later rather than here.
-	made.queue_free()
-	GSLog.warn(
-		CHANNEL, "a weapon model is not a Node3D and was discarded", {"path": path}
-	)
-	return null
+	return GSSimRigHooks.model_instance(path, true)
 
 
 ## The merged bounding box of every mesh in the model, in the model's own space.
@@ -247,22 +219,7 @@ static func instantiate(path: String) -> Node3D:
 ## Measured once per path. An empty box for a model that could not be loaded, which is
 ## the right answer: no mesh, no bounds, and a muzzle at the origin.
 static func bounds(path: String) -> AABB:
-	if _bounds.has(path):
-		return _bounds[path]
-
-	var box := AABB()
-	var node := instantiate(path)
-
-	if node != null:
-		var boxes: Array[AABB] = []
-		_collect_bounds(node, Transform3D.IDENTITY, boxes)
-		for i in range(boxes.size()):
-			box = boxes[i] if i == 0 else box.merge(boxes[i])
-		node.queue_free()
-		# Only a model that was there is remembered: one still downloading is measured when it has come.
-		_bounds[path] = box
-
-	return box
+	return GSSimRigHooks.model_bounds(path, true)
 
 
 ## Metres from the model origin to the far end of the mesh along [param forward].
@@ -271,19 +228,7 @@ static func bounds(path: String) -> AABB:
 ## is furthest along the axis, so it is correct for a mesh centred on its origin and for
 ## one whose origin sits at the stock — which this kit contains one of.
 static func muzzle_distance(path: String, forward: Vector3) -> float:
-	var box := bounds(path)
-
-	if box.size.length_squared() <= 0.0:
-		return 0.0
-
-	var axis := forward.normalized()
-	var best := -INF
-
-	for i in range(8):
-		var corner := box.get_endpoint(i)
-		best = maxf(best, corner.dot(axis))
-
-	return maxf(0.0, best)
+	return GSSimRigHooks.model_distance(path, forward, true)
 
 
 ## Drops everything. For a test, and for a game unmounting content it will not remount.
@@ -301,26 +246,3 @@ static func describe() -> Dictionary:
 		"measured": _bounds.keys().size(),
 		"missing": _complained.keys().size(),
 	}
-
-
-## Every mesh's bounding box, each already in the root's space.
-##
-## [b]Collected into a list and merged by the caller rather than merged as it goes.[/b]
-## [method AABB.merge] with a default-constructed box does not give the other box back —
-## it gives a box stretched to include the origin — so a model sitting entirely to one
-## side of its origin measures as reaching the origin, and its muzzle comes out at the
-## wrong end. Starting from the first real box instead is the whole fix, and it needs
-## the boxes in hand to know which one is first.
-static func _collect_bounds(node: Node, at: Transform3D, into: Array[AABB]) -> void:
-	var here := at
-
-	if node is Node3D:
-		here = at * (node as Node3D).transform
-
-	if node is MeshInstance3D:
-		var mesh := (node as MeshInstance3D).mesh
-		if mesh != null:
-			into.append(here * mesh.get_aabb())
-
-	for child in node.get_children():
-		_collect_bounds(child, here, into)
