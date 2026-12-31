@@ -85,14 +85,7 @@ static func _dot(line: Dictionary, forward: Vector3, radius: float) -> Node3D:
 
 ## Cuts the see-through hole of [method cone_for] out of [param roots]; a red-dot sight returns its dot, lens and rim to add under the holder, else null.
 static func cut(art: ZeeWeaponArt, rules: ZeeAdsRules, roots: Array, holder: Node3D, aim: Transform3D, line: Dictionary) -> Node3D:
-	var cone := cone_for(art, rules, roots, holder, aim, line)
-	if cone.is_empty():
-		return null
-	var done := Cut.apply(roots, holder, cone)
-	if not cone.red:
-		return null
-	var relief := art.aim_eye_relief / maxf(art.view_scale, 0.01)
-	return _red_dot(cone, float(done.far) if int(done.removed) > 0 else relief, _red(art, rules))
+	return GSSimRigHooks.sight_aperture(art, rules, roots, holder, aim, line, true)
 
 
 ## The hole along the aim hold [param aim] in the holder's space (zee_sight_cut.gd's cone plus `red`): `sight_cut` degrees stopping
@@ -120,82 +113,16 @@ static func _red(art: ZeeWeaponArt, rules: ZeeAdsRules) -> Dictionary:
 
 ## The dot, its lens and rim at [param depth] along [param cone]'s axis; [method track] keeps the dot on the axis from wherever the eye is.
 static func _red_dot(cone: Dictionary, depth: float, red: Dictionary) -> Node3D:
-	var root := Node3D.new()
-	root.name = RED_DOT_NAME
-	var axis: Vector3 = cone.axis
-	var centre: Vector3 = (cone.eye as Vector3) + axis * depth
-	var window := depth * float(cone.tan)
-	root.transform = Transform3D(Basis(Quaternion(Vector3.UP, axis)), centre)
-	root.set_meta(&"axis", axis)
-	root.set_meta(&"window", window)
-	var lens := MeshInstance3D.new()
-	lens.name = "Lens"
-	lens.mesh = _part("lens")
-	lens.scale = Vector3.ONE * window
-	lens.material_override = _part("lens_material")
-	root.add_child(lens)
-	var rim := MeshInstance3D.new()
-	rim.name = "Rim"
-	rim.mesh = _part("rim")
-	rim.scale = Vector3.ONE * window
-	rim.material_override = _part("rim_material")
-	root.add_child(rim)
-	var dot := MeshInstance3D.new()
-	dot.name = RETICLE_NAME
-	dot.mesh = _part("dot")
-	dot.scale = Vector3.ONE * (depth * tan(deg_to_rad(float(red.size))))
-	var glow_color: Color = (red.color as Color) * maxf(1.0, float(red.brightness) * 0.25)
-	glow_color.a = 1.0
-	dot.material_override = _glow(glow_color)
-	dot.set_meta(&"glow", float(red.brightness))
-	root.add_child(dot)
-	return root
+	return GSSimRigHooks.red_dot(cone, depth, red, true)
 
 
 ## A unit-size part of the red dot (scaled per gun), built once: building the cylinder, torus and sphere and their materials per equip cost 110 ms on a cold gun.
 static func _part(part: String) -> Resource:
-	if not _parts.has(part):
-		match part:
-			"lens":
-				var disc := CylinderMesh.new()
-				disc.top_radius = 1.0
-				disc.bottom_radius = 1.0
-				disc.height = 0.01
-				disc.radial_segments = 32
-				disc.rings = 1
-				disc.cap_bottom = false
-				_parts[part] = disc
-			"rim":
-				var ring := TorusMesh.new()
-				ring.inner_radius = 1.0
-				ring.outer_radius = 1.0 + RIM_SHARE
-				ring.rings = 48
-				ring.ring_segments = 6
-				_parts[part] = ring
-			"dot":
-				var sphere := SphereMesh.new()
-				sphere.radius = 1.0
-				sphere.height = 2.0
-				sphere.radial_segments = 12
-				sphere.rings = 6
-				_parts[part] = sphere
-			"lens_material":
-				_parts[part] = _flat(LENS_COLOR, true)
-			"rim_material":
-				_parts[part] = _flat(RIM_COLOR, false)
-	return _parts[part]
+	return GSSimRigHooks.red_part(part, true)
 
 
 static func _glow(color: Color) -> StandardMaterial3D:
-	var key := "glow|%s" % color
-	if not _parts.has(key):
-		var glow := StandardMaterial3D.new()
-		glow.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		glow.albedo_color = color
-		glow.no_depth_test = true
-		glow.render_priority = Material.RENDER_PRIORITY_MAX
-		_parts[key] = glow
-	return _parts[key]
+	return GSSimRigHooks.red_glow(color, true)
 
 
 static func _flat(color: Color, see_through: bool) -> StandardMaterial3D:

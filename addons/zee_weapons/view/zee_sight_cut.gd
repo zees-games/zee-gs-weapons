@@ -23,101 +23,19 @@ static var _warned: Dictionary = {}
 ## The cut for an aim hold [param aim] (the holder's transform at full aim): `{eye, axis, tan, stop}` in the holder's space.
 ## [param degrees] is the hole's angular radius; [param front] the front post (holder space) the hole stops short of, or null.
 static func cone(aim: Transform3D, degrees: float, front: Variant = null) -> Dictionary:
-	if degrees <= 0.0:
-		return {}
-	var inv := aim.affine_inverse()
-	var eye := inv * Vector3.ZERO
-	var axis := (inv.basis * Vector3.FORWARD).normalized()
-	var stop := INF
-	if front is Vector3:
-		stop = ((front as Vector3) - eye).dot(axis) * (1.0 - POST_CLEAR)
-	return {"eye": eye, "axis": axis, "tan": tan(deg_to_rad(degrees)), "stop": stop}
+	return GSSimRigHooks.sight_cone(aim, degrees, front, true)
 
 
 ## Gives every mesh under [param roots] the cut copy for [param cut] (from [method cone]) in [param space].
 ## Returns `{removed, near, far}`: triangles touched and the axial range of what was taken away (0 when nothing).
 static func apply(roots: Array, space: Node3D, cut: Dictionary) -> Dictionary:
-	var out := {"removed": 0, "near": INF, "far": 0.0}
-	if cut.is_empty():
-		return out
-	var planes := _planes(cut)
-	for root: Variant in roots:
-		if not (root is Node):
-			continue
-		var stack: Array[Node] = [root]
-		while not stack.is_empty():
-			var n: Node = stack.pop_back()
-			stack.append_array(n.get_children())
-			var mi := n as MeshInstance3D
-			if mi == null or not (mi.mesh is ArrayMesh or mi.mesh is PrimitiveMesh):
-				continue
-			var to_space := _to_space(mi, space)
-			var key := "%d|%s|%s|%s|%s|%s" % [mi.mesh.get_instance_id(), to_space, cut.eye, cut.axis, cut.tan, cut.stop]
-			var done: Dictionary = _cache[key] if _cache.has(key) else _cut_mesh(mi.mesh, to_space, planes, cut)
-			_cache[key] = done
-			if int(done.removed) == 0:
-				continue
-			out.removed += int(done.removed)
-			out.near = minf(out.near, float(done.near))
-			out.far = maxf(out.far, float(done.far))
-			var overrides: Array[Material] = []
-			for s in mi.get_surface_override_material_count():
-				overrides.append(mi.get_surface_override_material(s))
-			mi.mesh = done.mesh
-			for s in mini(overrides.size(), mi.mesh.get_surface_count()):
-				mi.set_surface_override_material(s, overrides[s])
-	if out.removed == 0:
-		out.near = 0.0
-	return out
+	return GSSimRigHooks.sight_apply(roots, space, cut, true)
 
 
 ## [param cut] stopped short of the first thing its axis meets in the front part of [param node] (past [param from] of its length
 ## along the axis): a front post the mesh reading missed. Unchanged when the axis meets nothing there.
 static func short_of_front(cut: Dictionary, node: Node, space: Node3D, from: float = 0.55) -> Dictionary:
-	if cut.is_empty() or is_finite(float(cut.stop)):
-		return cut
-	var eye: Vector3 = cut.eye
-	var axis: Vector3 = cut.axis
-	var parts: Array = []
-	var lo := INF
-	var hi := -INF
-	var stack: Array[Node] = [node]
-	while not stack.is_empty():
-		var n: Node = stack.pop_back()
-		stack.append_array(n.get_children())
-		var mi := n as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		var to_space := _to_space(mi, space)
-		if not _invertible(to_space.basis):
-			_warn_once(mi.mesh, "sight cut skipped a mesh with a flat transform", {"node": mi.name})
-			continue
-		var span := _span(mi.mesh, to_space.basis.transposed() * axis)
-		if span.is_empty():
-			continue
-		var shift := (to_space.origin - eye).dot(axis)
-		lo = minf(lo, float(span[0]) + shift)
-		hi = maxf(hi, float(span[1]) + shift)
-		parts.append([mi.mesh, to_space])
-	var front := lo + (hi - lo) * from
-	var planes := _planes(cut)
-	var nearest := INF
-	var start := eye + axis * maxf(front, 0.0)
-	var end := eye + axis * (hi + 1.0)
-	for part: Array in parts:
-		var to_space: Transform3D = part[1]
-		var back := to_space.affine_inverse()
-		var tm := _triangle_mesh(part[0] as Mesh)
-		var hit: Dictionary = tm.intersect_segment(back * start, back * end) if tm != null else {}
-		if not hit.is_empty():
-			nearest = minf(nearest, ((to_space * (hit.position as Vector3)) - eye).dot(axis))
-		# A sight line that grazes the post's top edge hits no triangle, yet the post stands inside the cone and would be cut away whole.
-		nearest = minf(nearest, _nearest_inside(part[0] as Mesh, to_space, planes, eye, axis, maxf(front, 0.0)))
-	if is_finite(nearest):
-		var out := cut.duplicate()
-		out.stop = nearest * (1.0 - POST_CLEAR)
-		return out
-	return cut
+	return GSSimRigHooks.sight_front(cut, node, space, from)
 
 
 ## Axial depth of the nearest triangle vertex of [param mesh] inside the region (planes from [method _planes]) at or past [param from], else INF; cached per mesh and cut.
