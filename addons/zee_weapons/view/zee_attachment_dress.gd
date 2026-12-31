@@ -7,30 +7,12 @@ extends RefCounted
 
 ## Draws [param art]'s own extra models (its `attachments` rows) on [param parent].
 static func art_parts(art: ZeeWeaponArt, parent: Node3D) -> Array[Node3D]:
-	var out: Array[Node3D] = []
-	for entry in art.attachments:
-		var part := ZeeModelCache.instantiate(str(entry.get("path", "")))
-		if part == null:
-			continue
-		var turn: Vector3 = entry.get("rotation", Vector3.ZERO)
-		parent.add_child(part)
-		part.transform = Transform3D(Basis.from_euler(Vector3(deg_to_rad(turn.x), deg_to_rad(turn.y), deg_to_rad(turn.z))), entry.get("offset", Vector3.ZERO))
-		out.append(part)
-	return out
+	return GSSimRigHooks.art_parts(art, parent, true)
 
 
 ## Adds a `socket_<mount>` node to [param weapon] for each of [param art]'s `sockets` the model does not carry itself.
 static func ensure_sockets(weapon: Node3D, art: ZeeWeaponArt) -> void:
-	if weapon == null or art == null:
-		return
-	for mount: StringName in art.sockets:
-		var name := String(ZeeAttachmentArt.socket_name(mount))
-		if weapon.find_child(name, true, false) != null:
-			continue
-		var socket := Node3D.new()
-		socket.name = name
-		socket.transform = art.sockets[mount]
-		weapon.add_child(socket)
+	GSSimRigHooks.zee_sockets(weapon, art)
 
 
 ## Replaces [param before] with [param fitting]'s models on [param weapon]'s sockets; a mount with no socket or no art draws nothing.
