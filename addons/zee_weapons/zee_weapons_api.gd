@@ -63,8 +63,7 @@ extends RefCounted
 ## 20: groups.json and `zee_weapon_groups.gd` (`groups_for(ids)`): a web client fetches the models of the weapons its game
 ## hands out instead of all of them. A model whose group was not fetched fails quietly in [ZeeModelCache]; while
 ## [method ZeeModelCache.late_pending] the views equip it again once it has come, and the view warm-up waits.
-## 21: `view/zee_sight_native.gd` (`native_sights`, default on; `make()`): the triangle loops of zee_own_sight.gd and
-## zee_sight_cut.gd run in gs-sim's `GSSimSightMesh` where the build has it, else in script. Same bits.
+## 21: the triangle loops of zee_own_sight.gd and zee_sight_cut.gd run in gs-sim's `GSSimSightMesh`, with no script loop.
 ## 22: `view/zee_shot_fx_native.gd` (`native_effects`, default on): gs-sim's `GSSimShotEffects` and `GSSimShells` age and
 ## draw the shot effects, marks and spent cases where the build has them; a subclass that draws for itself keeps the script.
 ## 23: [method ZeeViewModel.register_reload_part]: a pack's own magazine (or other reload part), named by an art's

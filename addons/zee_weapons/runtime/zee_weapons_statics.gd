@@ -47,5 +47,3 @@ static func release() -> void:
 	GloveMesh._glove_cache = null
 	OwnSight._cache.clear()
 	SightCut._cache.clear()
-	SightCut._tree.clear()
-	SightCut._spans.clear()

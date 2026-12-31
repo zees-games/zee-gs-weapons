@@ -524,7 +524,6 @@ func _aim_marked_sights() -> void:
 	_check("and a model without marks has none", (sight_script.from_marks(body, body, Vector3.BACK) as Dictionary).is_empty())
 	marked_gun.queue_free()
 	_aim_own_sights()
-	preload("res://examples/selftest/sight_native.gd").new(self).run()
 	preload("res://examples/selftest/view_warm.gd").new(self).run()
 	preload("res://examples/selftest/groups.gd").new(self).run()
 
@@ -566,15 +565,6 @@ func _aim_own_sights() -> void:
 	_check("a ring round a post: the line runs through the ring onto the post's tip (%s)" % str(b),
 		b.get("kind", "") == "aperture" and b.get("post", false) and absf((b.front as Vector3).y - 0.045) < 0.001)
 	_check("and a gun with neither has no sight of its own", (own.measure(plain, plain, Vector3.FORWARD, -0.1) as Dictionary).is_empty())
-	# The banded sweep finds the same hit at every height as asking each height of every segment.
-	var corners: PackedVector3Array = own._corners(ringed, ringed)
-	var segs: PackedVector4Array = own._slice(corners, Vector3.FORWARD, Vector3.UP.cross(Vector3.FORWARD).normalized(), 0.0)
-	var swept: PackedFloat32Array = own._sweep(segs, 0.0675, 0.0002)
-	var same := segs.size() > 0
-	for i in swept.size():
-		if swept[i] != float(own._first_hit(segs, 0.0675 - 0.0002 * (i + 0.5))):
-			same = false
-	_check("the banded sweep matches the per-height walk (%d segments)" % segs.size(), same)
 	plain.queue_free()
 	ringed.queue_free()
 
@@ -671,8 +661,7 @@ func _aim_cut() -> void:
 	var open_cone: Dictionary = cut_script.cone(Transform3D(Basis.IDENTITY, Vector3(0.0, -0.1, -0.2)), 2.0)
 	var stopped: Dictionary = cut_script.short_of_front(open_cone, flat, flat)
 	_check("a part with a zero-determinant basis is skipped, the post still stops the cut (%s)" % str(stopped.get("stop")),
-		is_finite(float(stopped.stop)) and not cut_script._invertible(squashed.transform.basis) and not cut_script._invertible(collinear.transform.basis))
-	_check("an ordinary basis is invertible", cut_script._invertible(Basis.IDENTITY.scaled(Vector3(0.75, 0.75, 0.75))))
+		is_finite(float(stopped.stop)))
 	flat.queue_free()
 	# A front post whose top edge is the sight line is hit by no ray, but stands in the cone: the cut must still stop short of it.
 	var graze := _box_gun([[Vector3(0.0, 0.09, -0.3), Vector3(0.006, 0.02, 0.006)]])
