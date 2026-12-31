@@ -7,29 +7,7 @@ extends RefCounted
 ## A copy of [param art] at [param rules]' size and place (the table's own is never changed); [param depth] is the
 ## view model's own Z, the lens's pull-in. Null rules keep the art's size and place but still turn the barrel.
 static func sized(art: ZeeWeaponArt, rules: ZeeAdsRules, depth: float) -> ZeeWeaponArt:
-	# A knife or a grenade sized like a rifle is a fist round a log: a grenade has its own span, a knife none.
-	if art.pose == ZeeWeaponArtTable.POSE_THROWN:
-		return sized_thrown(art, rules)
-	if not _along_z(art.model_forward):
-		return art
-	var out := art.duplicate() as ZeeWeaponArt
-	var lean: float = ZeeAdsRules.SPECS["hip_lean"]["default"]
-	var cant: float = ZeeAdsRules.SPECS["hip_cant"]["default"]
-	var zero: float = ZeeAdsRules.SPECS["hip_zero"]["default"]
-	if rules != null:
-		out.view_scale = art.view_scale * rules.view_scale_for(art.id)
-		out.view_offset = art.view_offset + rules.view_shift_for(art.id)
-		# A written aim hold grows about the eye with the gun, or the sight drops below the line of sight.
-		out.aim_offset = art.aim_offset * rules.view_scale_for(art.id)
-		lean = rules.hip_lean_for(art.id)
-		cant = rules.hip_cant_for(art.id)
-		zero = rules.hip_zero_for(art.id)
-	var roll := art.view_rotation.z * cant
-	if zero > 0.0:
-		out.view_rotation = converged(out, roll, zero, depth)
-	else:
-		out.view_rotation = Vector3(art.view_rotation.x, hip_yaw(out.view_offset + Vector3(0.0, 0.0, depth), lean), roll)
-	return out
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"hip_hold", art, rules, depth, 90.0, true)
 
 
 ## A grenade drawn so its longest side is the rules' `thrown_span`, whatever model the table or a pack gives it.
