@@ -41,38 +41,12 @@ static var _textures: Dictionary = {}
 ## A fine grain in the roughness and normals of a bare metal, polymer or wood surface, mapped from the mesh's own space, so it needs
 ## no UVs. A surface with textures of its own is left alone. True when it changed anything.
 static func grain(material: BaseMaterial3D, amount: float, scale: float) -> bool:
-	var kind := kind_of(material.resource_name)
-	if amount <= 0.0 or kind == &"" or kind == GLASS:
-		return false
-	if material.albedo_texture != null or material.roughness_texture != null or material.normal_enabled:
-		return false
-	var drawn := amount * (POLYMER_GRAIN if kind == POLYMER else 1.0)
-	material.roughness_texture = _grain_roughness(amount)
-	material.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
-	material.normal_enabled = true
-	material.normal_texture = _noise_texture("grain_normal", GRAIN_SIZE, 2213, 0.06, FastNoiseLite.FRACTAL_FBM, null, 4.0)
-	material.normal_scale = clampf(drawn, 0.0, 1.0)
-	material.uv1_triplanar = true
-	material.uv1_world_triplanar = false
-	material.uv1_scale = Vector3.ONE * maxf(scale, 0.01)
-	material.uv1_triplanar_sharpness = 4.0
-	return true
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"finish_grain", material, amount, scale, true)
 
 
 ## Grime in the low noise and bright wear on its ridges, over the finish's own colour, in the material's detail layer.
 static func detail(material: BaseMaterial3D, amount: float, scale: float) -> bool:
-	var kind := kind_of(material.resource_name)
-	if amount <= 0.0 or kind == &"" or kind == GLASS or material.detail_enabled:
-		return false
-	material.detail_enabled = true
-	material.detail_blend_mode = BaseMaterial3D.BLEND_MODE_MIX
-	material.detail_uv_layer = BaseMaterial3D.DETAIL_UV_2
-	material.detail_albedo = _wear_albedo(amount)
-	material.detail_normal = _noise_texture("wear_normal", DETAIL_SIZE, 9151, 0.035, FastNoiseLite.FRACTAL_RIDGED, null, 8.0)
-	material.uv2_triplanar = true
-	material.uv2_scale = Vector3.ONE * maxf(scale, 0.01)
-	material.uv2_triplanar_sharpness = 4.0
-	return true
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"finish_detail", material, amount, scale, true)
 
 
 static func _grain_roughness(amount: float) -> Texture2D:
@@ -145,30 +119,7 @@ static func apply(
 	material: BaseMaterial3D, metal_amount: float, metal_rough: float,
 	polymer_rough: float, wood_rough: float, lift: float
 ) -> bool:
-	var kind := kind_of(material.resource_name)
-	if kind == &"":
-		return false
-
-	match kind:
-		METAL:
-			material.metallic = clampf(metal_amount, 0.0, 1.0)
-			material.roughness = clampf(metal_rough, 0.0, 1.0)
-			material.metallic_specular = 0.7
-		POLYMER:
-			material.metallic = 0.0
-			material.roughness = clampf(polymer_rough, 0.0, 1.0)
-		WOOD:
-			material.metallic = 0.0
-			material.roughness = clampf(wood_rough, 0.0, 1.0)
-		GLASS:
-			material.metallic = 0.2
-			material.roughness = 0.08
-
-	if kind != GLASS and lift != 1.0:
-		var c := material.albedo_color
-		material.albedo_color = Color(
-			minf(1.0, c.r * lift), minf(1.0, c.g * lift), minf(1.0, c.b * lift), c.a)
-	return true
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"finish_apply", material, metal_amount, metal_rough, polymer_rough, wood_rough, lift, true)
 
 
 ## Roughly the light [param material] gives back, linear: its albedo (colour times texture mean), plus what a non-metal
