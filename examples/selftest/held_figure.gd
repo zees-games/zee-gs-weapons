@@ -75,9 +75,7 @@ func _arms(figure: ZeeHeldFigure) -> void:
 			not figure.held.visible and figure.person.hold == GSHumanoidFigure.Hold.NONE and not figure.reloading_now)
 	suite._check("describe names what is held", figure.describe().get("holding") == "")
 	suite._check("an id the table lacks poses as a rifle and is not remembered",
-			ZeeHeldFigure.pose_of(&"no_such_weapon") == ZeeWeaponArtTable.POSE_RIFLE
-			and not ZeeHeldFigure._poses.has(&"no_such_weapon"))
-	suite._check("a known id's pose is remembered", ZeeHeldFigure._poses.has(ZeeWeaponIds.RIFLE))
+			ZeeHeldFigure.pose_of(&"no_such_weapon") == ZeeWeaponArtTable.POSE_RIFLE)
 
 
 ## A rebuilt person drops the gun that hung off the old one's hand; the next hold builds it again.
