@@ -47,8 +47,3 @@ static func of(id: StringName) -> Dictionary:
 			if not entry.is_empty():
 				return entry
 	return ZeeWeaponArtTable.attachment_art(id)
-
-
-## The node of a gun's model an attachment on [param mount] is parented to.
-static func socket_name(mount: StringName) -> StringName:
-	return StringName("socket_" + String(mount))
