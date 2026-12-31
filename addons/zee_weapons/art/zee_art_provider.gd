@@ -33,7 +33,7 @@ func sprint_world(pose: StringName) -> Array:
 
 ## The document for weapon [param id], or null.
 func def_of(id: StringName) -> GSWeaponDef:
-	return ZeeWeaponPack.catalogue().get_def(id)
+	return GSSimRigHooks.zee_definition(id)
 
 
 ## Ticks per second the pack's durations are authored in.

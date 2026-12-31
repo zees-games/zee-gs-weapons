@@ -80,11 +80,13 @@ static func weapons(types: Dictionary = {}, profiled: bool = true) -> Array[GSWe
 
 ## Ids of this pack's own weapons that stay when [method keep_only] was called; null keeps all.
 static var _keep: Variant = null
+static var _view_catalogue: GSWeaponCatalogue = null
 
 
 ## Drops every built-in weapon but [param ids] from [method weapons], so a game with its own weapon packs carries none of the
 ## blasters (and never needs their art). Pass null to bring them all back. Call before any rig is built: a rig reads its catalogue once.
 static func keep_only(ids: Variant) -> void:
+	_view_catalogue = null
 	_keep = ids
 	ZeeWeaponArtTable.drop_cache()
 
@@ -144,10 +146,12 @@ static var _sources: Dictionary = {}
 ## Pass a static method's Callable (`Callable(MyPack, &"weapons")`), never a lambda: a lambda held in this static outlives its script
 ## and the process aborts on exit (`double free or corruption`, exit 134).
 static func add_source(name: StringName, source: Callable) -> void:
+	_view_catalogue = null
 	_sources[name] = source
 
 
 static func remove_source(name: StringName) -> void:
+	_view_catalogue = null
 	_sources.erase(name)
 
 
