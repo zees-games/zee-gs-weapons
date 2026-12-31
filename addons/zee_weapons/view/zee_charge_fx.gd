@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimZeeChargeNode
 ## The energy ball a charging weapon builds at its muzzle: grows with the draw, pulses at 100%,
 ## collapses on release, fizzles on an early one. One node per model, built on first charge.
 
@@ -58,10 +58,6 @@ func is_ready() -> bool:
 
 func is_fizzling() -> bool:
 	return _drawn != null and bool(_drawn.call(&"is_fizzling"))  # perf-lint: allow dynamic_call optional native class, read on an event
-
-
-func _process(delta: float) -> void:
-	advance(delta)
 
 
 func advance(delta: float) -> void:

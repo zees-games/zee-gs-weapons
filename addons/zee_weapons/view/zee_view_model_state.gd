@@ -1,5 +1,5 @@
 @tool
-extends Node3D
+extends GSSimZeeModelNode
 
 ## State and constants of ZeeViewModel, split out for file size; no behaviour lives here.
 

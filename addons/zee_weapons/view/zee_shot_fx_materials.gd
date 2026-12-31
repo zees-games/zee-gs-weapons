@@ -1,4 +1,4 @@
-extends Node3D
+extends GSSimZeeShotNode
 
 ## Shared meshes and materials of ZeeShotFx, built once; split out for file size.
 

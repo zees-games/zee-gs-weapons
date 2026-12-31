@@ -291,10 +291,6 @@ func play_impact(at: Vector3, normal: Vector3, collider: Object) -> void:
 
 # --- The frame --------------------------------------------------------------
 
-func _process(delta: float) -> void:
-	advance(delta)
-
-
 ## Moves every effect on by [param delta] seconds. [method _process] calls it; a capture that
 ## steps time by hand (the range's contact sheet) calls it instead.
 func advance(delta: float) -> void:

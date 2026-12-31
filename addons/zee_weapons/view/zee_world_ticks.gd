@@ -1,4 +1,4 @@
-extends Node
+extends GSSimZeeWorldTicksNode
 
 ## The one node every held gun is run from, hung at the root on main-loop metadata.
 ## GameSpice Sim's `GSSimWorldAwake` poses and probes them all in one call a frame, and calls a model back
@@ -75,8 +75,3 @@ static func make_wall(native: Object, slot: int, model: ZeeWorldModel, person: O
 
 func _ready() -> void:
 	set_process(awake != null)
-
-
-# native-twin: GSSimWorldAwake.step
-func _process(delta: float) -> void:
-	awake.call(&"step", delta)  # perf-lint: allow dynamic_call optional native class, one call a frame for every held gun
