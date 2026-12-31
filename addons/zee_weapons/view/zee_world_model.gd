@@ -66,8 +66,8 @@ const SWING_SECONDS := 0.5
 ## from [constant THROW_RELEASE] (the projectile is the game's, and a grenade still in the hand
 ## beside it is two grenades) until it is back in the hand at [constant THROW_BACK]. The arm is
 ## the person's: a thrown weapon is held with empty-handed arms, which have no throw of their
-## own, so [method throw] asks the person it hangs from for the slash overlay (see
-## [method _person]): up past the head and over, an overhand throw's path. Without an arm under
+## own, so a throw asks the person it hangs from (the nearest node above that answers `swing` and
+## `set_hold`) for the slash overlay: up past the head and over, an overhand throw's path. Without an arm under
 ## it a grenade moved by keys alone floated away from a hand that stayed where it was, and the
 ## punch overlay punches with the other hand.
 const THROW_KEYS := [
@@ -210,7 +210,7 @@ var _action_hides: bool = false
 
 var _built: bool = false
 
-## The person this hangs from (duck-typed, see [method _person]), the sprint carry blended in (read from
+## The person this hangs from (duck-typed: it answers `swing` and `set_hold`), the sprint carry blended in (read from
 ## it), and the support hand's place in the holder's space, [constant Vector3.INF] for one hand.
 var _owner_cache: Object = null
 var _sprint: float = 0.0
@@ -282,7 +282,7 @@ func on_fitted(code: int) -> void:
 
 func clear() -> void:
 	_reset_slot()
-	_send_support(false)
+	GSSimRigHooks.zee_support_off(self)
 	_clear_models()
 	_art = null
 	_id = &""
@@ -331,66 +331,10 @@ func on_fired(
 	GSSimRigHooks.zee_fired(self, recoil, kind, with_effects)
 
 
-## Plays [constant SWING_KEYS] from the top: what [method on_fired] does with a swing. A swing
-## during a swing starts again, which is what a second strike looks like.
-func swing() -> void:
-	_start_action(SWING_KEYS, SWING_SECONDS, false)
-
-
-## Plays [constant THROW_KEYS]: what [method on_fired] does with a throw. Also starts the slash
-## overlay on the person this hangs from, if it hangs from one.
-func throw() -> void:
-	_start_action(THROW_KEYS, THROW_SECONDS, true)
-	var person := _person()
-	if person != null:
-		person.call(&"swing", &"slash")
-
-
-## The person this hand belongs to: the nearest node above it that answers both `swing(which)`
-## and `set_hold(kind)`, which gs-player-char's figure does.
-##
-## [b]Asked for a throw only, and duck-typed for [method attach_to]'s reason.[/b] Every game
-## already plays the slash on a swing itself, and a second call would restart it; nobody plays
-## anything on a throw, because the figure has no throw clip and empty-handed arms are what a
-## thrown weapon is held with.
-func _person() -> Object:
-	if _owner_cache != null and is_instance_valid(_owner_cache) and _owner_cache is Node and (_owner_cache as Node).is_ancestor_of(self):
-		return _owner_cache
-	_owner_cache = null
-	var node := get_parent()
-	var depth := 0
-	while node != null and depth < 10:
-		if node.has_method(&"swing") and node.has_method(&"set_hold"):
-			_owner_cache = node
-			return node
-		node = node.get_parent()
-		depth += 1
-	return null
-
-
 ## How far through the swing or throw playing, 0 to 1; 1 when none is.
 func action_fraction() -> float:
 	_load_state()
 	return _action
-
-
-func _start_action(keys: Array, seconds: float, hides: bool) -> void:
-	_reset_slot()
-	_action_keys = keys
-	_action_seconds = seconds
-	_action_hides = hides
-	_action = 0.0
-	# The kick a swing used to be is not added to the cut: a knife pushed back along its own
-	# blade as it strikes reads as the hand flinching.
-	_kick = 0.0
-
-
-## Which way the barrel points in the world: the art's forward through the model's basis.
-func muzzle_direction() -> Vector3:
-	if _weapon == null or _art == null:
-		return -global_basis.z.normalized()
-
-	return (_weapon.global_basis * _art.model_forward).normalized()
 
 
 ## Whether the character is mid-switch. Hides the model while they are, if asked to.
@@ -427,7 +371,7 @@ func advance(delta: float) -> void:
 		_by_hand = WorldTicks.make_awake()
 	if _by_hand == null:
 		return
-	_make_slot(_by_hand)
+	GSSimRigHooks.zee_make_slot(self, _by_hand)
 	_by_hand.call(&"step", delta)  # perf-lint: allow dynamic_call optional native class, tools and suites
 	_reset_slot()
 
@@ -447,7 +391,7 @@ func on_awake_lost() -> void:
 
 ## Told by the library: a throw let go of the weapon, or the hand has the next one.
 func on_awake_shown(shown: bool) -> void:
-	_show_in_hand(shown)
+	GSSimRigHooks.zee_show_in_hand(self, shown)
 
 
 ## Takes the gun back from the library and, unless [param again] is false, hands it over anew at the end of the frame.
@@ -456,56 +400,9 @@ func _reset_slot(again := true) -> void:
 	GSSimRigHooks.zee_reset(self, again)
 
 
+## Hands this gun to the shared ticker; [method _reset_slot] defers it to the end of the frame.
 func _load_slot() -> void:
-	_open_asked = false
-	if _slot >= 0 or not ticking or not _built or not is_inside_tree():
-		return
-	var shared := WorldTicks.make_shared()
-	if shared == null:
-		return
-	if shared.awake == null:
-		shared.awake = WorldTicks.make_awake()
-		shared.set_process(shared.awake != null)
-	if shared.awake != null:
-		_make_slot(shared.awake)
-
-
-## Hands this gun to [param native], state and all.
-func _make_slot(native: Object) -> void:
-	if _weapon == null or _art == null or not is_inside_tree():
-		_send_support(false)
-		return
-	var person := _person()
-	var two := _support_local.is_finite() and person != null and person.has_method(&"set_support_grip")
-	two = two and (_art.hands == 2 or (_art.hands == 0 and art_provider.pose_two_handed(_art.pose)))
-	if not two:
-		_send_support(false)
-	_show_in_hand(not (_action_hides and _action >= THROW_RELEASE and _action < THROW_BACK))
-	var state := PackedFloat64Array([
-		_action, _action_seconds, 1.0 if _action_hides else 0.0, _kick,
-		1.0 if _reloading else 0.0, _reload_blend, _reload_time, _reload_period,
-		1.0, 0.0, 0.0, 0.0,
-		_sprint, 1.0 if _sprint_was_on else 0.0,
-		1.0 if wall_response else 0.0, wall_rate, _wall_clock, _wall_target, _wall_amount,
-		THROW_RELEASE, THROW_BACK, 1.0,
-	])
-	# perf-lint: allow dynamic_call optional native class, once per change of gun, action or person
-	_slot = native.call(&"open", self, _holder, _weapon, person, null, two, _support_local if two else Vector3.ZERO, _support_sent)
-	_awake_by = native
-	native.call(&"set_free_hand", _slot, wall_tilt_per_m, _wall_amount, _wall_was)  # perf-lint: allow dynamic_call as above
-	if person != null:
-		native.call(&"set_polled", _slot)  # perf-lint: allow dynamic_call as above
-	WorldTicks.make_carry(native, _slot, _art, _rest(), art_provider.sprint_world(_art.pose))
-	native.call(&"set_state", _slot, state, WorldTicks.make_key_rows(_action_keys))  # perf-lint: allow dynamic_call as above
-	if wall_response:
-		WorldTicks.make_wall(native, _slot, self, person, _carrier_body() as CollisionObject3D,
-			_weapon.global_transform.affine_inverse() * muzzle_transform().origin)
-	if _reloading or _reload_blend > 0.0:
-		var magazine := _watched_mag.update(self, _art)
-		if magazine != null:
-			native.call(&"set_spare", _slot, magazine, _watched_mag.size)  # perf-lint: allow dynamic_call as above
-	else:
-		_watched_mag.hide()
+	GSSimRigHooks.zee_load_slot(self)
 
 
 ## Brings the library's state of this gun back here; answers how far the reload is blended in.
@@ -540,85 +437,13 @@ func _rest() -> Transform3D:
 	return GSSimRigHooks.zee_world_rest(self)
 
 
-func _send_support(_on: bool) -> void:
-	if not _support_sent:
-		return
-	_support_sent = false
-	var person := _person()
-	if person != null and person.has_method(&"set_support_grip"):
-		person.call(&"set_support_grip", Vector3.INF)
-
-
 ## Where the support hand holds [param art]'s model, in the holder's space: its own `support_grip`, else
 ## the fractions [member ZeeWeaponArt.fore_along] and [member ZeeWeaponArt.fore_up] over the mesh's bounds.
 func _support_point_for(art: ZeeWeaponArt) -> Vector3:
 	return GSSimRigHooks.zee_world_support(self, art)
 
 
-func _show_in_hand(shown: bool) -> void:
-	if _weapon != null and _weapon.visible != shown:
-		_weapon.visible = shown
-	for part in _attachments:
-		if part.visible != shown:
-			part.visible = shown
-
-
 # --- Internals --------------------------------------------------------------
-
-## The effects node, built the first time this hand fires.
-##
-## Lazily, because most world models in a match belong to somebody who has not fired yet,
-## and thirty effects nodes waiting to be needed is thirty nodes in every frame's walk.
-func _shot_fx() -> ZeeShotFx:
-	if _fx != null and is_instance_valid(_fx):
-		# Read every shot, not only at creation: a game that turns sounds off after the
-		# first shot (a settings change) would otherwise keep hearing them.
-		_fx.sounds = sounds
-		return _fx
-
-	_fx = ZeeShotFx.new()
-	_fx.name = "ShotFx"
-	_fx.sounds = sounds
-	add_child(_fx)
-	_fx.exclude_carrier(_carrier_body())
-	return _fx
-
-
-## The nearest physics body above this hand: the character carrying it, whose own capsule
-## the barrel starts inside.
-func _carrier_body() -> Node:
-	var node := get_parent()
-	var depth := 0
-
-	while node != null and depth < 8:
-		if node is CollisionObject3D:
-			return node
-		node = node.get_parent()
-		depth += 1
-
-	return null
-
-
-## Whether a first-person rig with its own effects carries this hand on this machine.
-##
-## [b]Asked of the tree, not configured, and the configuration was tried in the head
-## first.[/b] A game that forgot to switch the local player's world model off would play
-## every one of its own shots twice, a few centimetres apart — and the game that would
-## forget is the one that drives every player's world model from the replicated counter,
-## its own included, which is the simplest way to write it.
-func _carrier_draws_its_own() -> bool:
-	var node := get_parent()
-	var depth := 0
-
-	while node != null and depth < 8:
-		for child in node.get_children():
-			if child is ZeeWeaponRig and (child as ZeeWeaponRig).shot_fx() != null:
-				return true
-		node = node.get_parent()
-		depth += 1
-
-	return false
-
 
 func _apply_shadows() -> void:
 	GSSimRigHooks.zee_shadows(self)

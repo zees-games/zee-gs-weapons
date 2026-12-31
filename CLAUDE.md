@@ -96,7 +96,7 @@ Short forms; the reasoning is in the linked file.
 - A wall takes a spark, dust and a mark (only on what never moves, own budget); a body (`CharacterBody3D`, `PhysicalBone3D`, `ZeeShotFx.BODY_GROUP`; `NOT_BODY_GROUP` opts out) a red burst and no mark; a body the client's physics cannot see is drawn by the game from the confirmed hit (`play_body_hit`). [shot-fx](docs/shot-fx.md#decisions-each-the-obvious-alternative-being-wrong)
 - The sheet's fire frames fire through the rig and step `ZeeShotFx.advance`; a flash or impact change is reviewed on them (`EXTRA="--dummy"` for a body). [shot-fx](docs/shot-fx.md#decisions-each-the-obvious-alternative-being-wrong)
 - Tracers and impacts are sized by camera distance; billboards need a texture and `billboard_keep_scale`. [shot-fx](docs/shot-fx.md#decisions-each-the-obvious-alternative-being-wrong)
-- A world model whose carrier draws its own effects stays quiet (`_carrier_draws_its_own`). [shot-fx](docs/shot-fx.md#decisions-each-the-obvious-alternative-being-wrong)
+- A world model whose carrier draws its own effects stays quiet. [shot-fx](docs/shot-fx.md#decisions-each-the-obvious-alternative-being-wrong)
 - No sound or effect on a server or on a replayed tick. [shot-fx](docs/shot-fx.md)
 
 ## Not here yet

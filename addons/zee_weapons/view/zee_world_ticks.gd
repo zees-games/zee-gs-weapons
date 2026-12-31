@@ -58,20 +58,5 @@ static func make_key_rows(keys: Array) -> PackedFloat64Array:
 	return rows
 
 
-## Tells a slot how [param art] is held: [param rest] in the hand, and the carry of a sprint, [param base] where the art names none.
-static func make_carry(native: Object, slot: int, art: ZeeWeaponArt, rest: Transform3D, base: Array) -> void:
-	var offset: Vector3 = art.sprint_world_offset if art.sprint_world_offset.is_finite() else base[0]
-	var degrees: Vector3 = art.sprint_world_rotation if art.sprint_world_rotation.is_finite() else base[1]
-	native.call(&"set_art", slot, rest, offset, degrees)  # perf-lint: allow dynamic_call optional native class, on a change
-
-
-## Tells a slot how [param model] keeps out of walls: [param body] is never one, [param muzzle] is in the weapon's space.
-static func make_wall(native: Object, slot: int, model: ZeeWorldModel, person: Object, body: CollisionObject3D, muzzle: Vector3) -> void:
-	var facing: Node3D = person if person is Node3D else model
-	var rid := body.get_rid() if body != null else RID()
-	native.call(&"set_wall_probe", slot, facing, rid, model.wall_mask, model.wall_max_pull, muzzle)  # perf-lint: allow dynamic_call as above
-	native.call(&"set_wall_view", slot, model.wall_probe_range, model.wall_probe_offscreen)  # perf-lint: allow dynamic_call as above
-
-
 func _ready() -> void:
 	set_process(awake != null)
