@@ -360,18 +360,7 @@ static func _feel(id: StringName, stage: StringName) -> AudioStream:
 
 ## One class's stream: an override, else a stock recording (a different variant each call), else the bake.
 static func stream(sound_class: StringName) -> AudioStream:
-	if _overrides.has(sound_class):
-		return _overrides[sound_class]
-
-	# Recordings from gs-audio's stock when a game links it; null (and the bake) when not.
-	var real := GSWeaponSound.pick_class(sound_class, randi())
-	if real != null:
-		return real
-
-	if not _baked.has(sound_class):
-		_baked[sound_class] = bake(RECIPES.get(sound_class, RECIPES[RIFLE]), hash(sound_class))
-
-	return _baked[sound_class]
+	return GSSimShotFrame.shot_stream(sound_class, true)
 
 
 ## Puts [param audio] in front of the synthesiser for a weapon id or a class name. Null
@@ -389,115 +378,7 @@ static func set_stream(id_or_class: StringName, audio: AudioStream) -> void:
 
 ## Bakes one recipe into a 16-bit mono stream.
 static func bake(recipe: Dictionary, salt: int = 0) -> AudioStreamWAV:
-	var length := clampf(float(recipe.get("length", 0.3)), 0.02, 2.0)
-	var frames := int(length * float(RATE))
-	var gain := clampf(float(recipe.get("gain", 0.7)), 0.0, 1.0)
-
-	var crack := float(recipe.get("crack", 0.0))
-	var crack_a := _pole(float(recipe.get("crack_hz", 5000.0)))
-	var crack_hp := _pole(320.0)
-	var crack_s := maxf(0.001, float(recipe.get("crack_s", 0.01)))
-
-	var body := float(recipe.get("body", 0.0))
-	var body_hz := maxf(1.0, float(recipe.get("body_hz", 150.0)))
-	var body_to := maxf(1.0, float(recipe.get("body_to", 50.0)))
-	var body_s := maxf(0.001, float(recipe.get("body_s", 0.05)))
-
-	var tail := float(recipe.get("tail", 0.0))
-	var tail_a := _pole(float(recipe.get("tail_hz", 1500.0)))
-	var tail_s := maxf(0.001, float(recipe.get("tail_s", 0.1)))
-
-	var tone := float(recipe.get("tone", 0.0))
-	var tone_hz := maxf(1.0, float(recipe.get("tone_hz", 1500.0)))
-	var tone_to := maxf(1.0, float(recipe.get("tone_to", 800.0)))
-	var tone_s := maxf(0.001, float(recipe.get("tone_s", 0.05)))
-
-	var whoosh := float(recipe.get("whoosh", 0.0))
-	var whoosh_lo := float(recipe.get("whoosh_lo", 400.0))
-	var whoosh_hi := float(recipe.get("whoosh_hi", 2000.0))
-
-	var samples := PackedFloat32Array()
-	samples.resize(frames)
-
-	var crack_low := 0.0
-	var crack_high := 0.0
-	var tail_low := 0.0
-	var whoosh_low := 0.0
-	var body_phase := 0.0
-	var tone_phase := 0.0
-	var peak := 0.0
-
-	for i in range(frames):
-		var t := float(i) / float(RATE)
-		var noise := GSRandomStream.unit_from(
-			GSRandomStream.mix4(i, salt, frames, 0x5EED)
-		) * 2.0 - 1.0
-
-		var sample := 0.0
-
-		if crack > 0.0:
-			# Band-passed: a low-pass for the top, minus a low-pass for the bottom. Noise
-			# with its lows left in is a thud; with its highs left in it is a hiss. The
-			# band between is what reads as a snap.
-			crack_low += crack_a * (noise - crack_low)
-			crack_high += crack_hp * (crack_low - crack_high)
-			sample += (crack_low - crack_high) * 2.2 * crack * exp(-t / crack_s)
-
-		if body > 0.0:
-			# Exponential sweep, because pitch is heard logarithmically: a linear one spends
-			# its length near the top and arrives as a click with a tail.
-			var hz := body_hz * pow(body_to / body_hz, minf(1.0, t / (body_s * 3.0)))
-			body_phase += TAU * hz / float(RATE)
-			sample += sin(body_phase) * body * exp(-t / body_s)
-
-		if tail > 0.0:
-			tail_low += tail_a * (noise - tail_low)
-			sample += tail_low * 1.8 * tail * exp(-t / tail_s)
-
-		if tone > 0.0:
-			var thz := tone_hz * pow(tone_to / tone_hz, minf(1.0, t / (tone_s * 2.0)))
-			tone_phase += TAU * thz / float(RATE)
-			# Two odd harmonics over the fundamental: a sine alone is a test tone, a
-			# square is harsh, and this is between them.
-			var wave := sin(tone_phase) + sin(tone_phase * 3.0) / 3.0 + sin(tone_phase * 5.0) / 5.0
-			sample += wave * 0.8 * tone * exp(-t / tone_s)
-
-		if whoosh > 0.0:
-			# Air: the noise's brightness and level rise and fall together over the whole
-			# sound, which is the shape of something passing the ear.
-			var through := t / length
-			var bell := sin(PI * through)
-			whoosh_low += _pole(lerpf(whoosh_lo, whoosh_hi, bell)) * (noise - whoosh_low)
-			sample += whoosh_low * 2.4 * whoosh * bell * bell
-
-		samples[i] = sample
-		peak = maxf(peak, absf(sample))
-
-	var data := PackedByteArray()
-	data.resize(frames * 2)
-
-	# Normalised to the recipe's gain, then shaped so the attack is a few samples rather
-	# than one and the end reaches zero exactly. A stream that stops mid-cycle is a click,
-	# and a click on the end of every shot is the thing that makes synthesised audio
-	# unbearable rather than merely rough.
-	var scale := gain / maxf(0.0001, peak)
-	var attack := maxi(1, int(0.0008 * RATE))
-	var release := maxi(1, int(0.012 * RATE))
-
-	for i in range(frames):
-		var shaped := samples[i] * scale
-		shaped *= minf(1.0, float(i) / float(attack))
-		shaped *= minf(1.0, float(frames - 1 - i) / float(release))
-		var value := clampi(int(shaped * 32767.0), -32768, 32767)
-		data[i * 2] = value & 0xFF
-		data[i * 2 + 1] = (value >> 8) & 0xFF
-
-	var out := AudioStreamWAV.new()
-	out.format = AudioStreamWAV.FORMAT_16_BITS
-	out.mix_rate = RATE
-	out.stereo = false
-	out.data = data
-	return out
+	return GSSimShotFrame.shot_bake(recipe, salt)
 
 
 ## A one-pole low-pass coefficient for a cutoff of [param hz].
