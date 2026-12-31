@@ -391,7 +391,7 @@ func _end_sequence() -> void:
 
 
 func _default_reload_keys() -> Array:
-	return _art.reload_keys if not _art.reload_keys.is_empty() else art_provider.reload_keys(_art.pose)
+	return GSSimRigHooks.default_reload_keys(self, true)
 
 
 func _animate_sequence(f: float) -> void:
