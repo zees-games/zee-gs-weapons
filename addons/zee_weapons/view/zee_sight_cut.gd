@@ -145,61 +145,6 @@ static func _warn_once(mesh: Mesh, message: String, fields: Dictionary) -> void:
 		GSLog.warn(CHANNEL, message, fields)
 
 
-## `{mesh, removed, near, far}`: [param mesh] with the region taken out of each triangle surface; the mesh itself when nothing is.
-static func _cut_mesh(mesh: Mesh, to_space: Transform3D, planes: Array, cut: Dictionary) -> Dictionary:
-	if mesh is PrimitiveMesh:
-		var baked := ArrayMesh.new()
-		baked.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, (mesh as PrimitiveMesh).get_mesh_arrays())
-		baked.surface_set_material(0, (mesh as PrimitiveMesh).material)
-		mesh = baked
-	var result := ArrayMesh.new()
-	var removed := 0
-	var near := INF
-	var far := 0.0
-	var eye: Vector3 = cut.eye
-	var axis: Vector3 = cut.axis
-	for s in mesh.get_surface_count():
-		var arrays := mesh.surface_get_arrays(s)
-		var plain: bool = mesh.surface_get_primitive_type(s) != Mesh.PRIMITIVE_TRIANGLES \
-			or arrays[Mesh.ARRAY_BONES] != null or mesh.get_blend_shape_count() > 0
-		var cut_surface: Array = [] if plain else _cut_surface(arrays, to_space, planes)
-		if cut_surface.is_empty():
-			# The surface's own flags go with its arrays: a float custom channel (or 8 bone weights) re-added without them
-			# is read as the default format and refused ("Invalid array format for surface").
-			result.add_surface_from_arrays(mesh.surface_get_primitive_type(s), arrays, [], {}, _surface_flags(mesh.surface_get_format(s)))
-		else:
-			removed += int(cut_surface[1])
-			for p: Vector3 in cut_surface[2]:
-				var d := (p - eye).dot(axis)
-				near = minf(near, d)
-				far = maxf(far, d)
-			var built: Array = cut_surface[0]
-			if (built[Mesh.ARRAY_VERTEX] as PackedVector3Array).is_empty():
-				# Wholly inside the region: nothing is left, and the engine refuses an empty surface. A zero-area
-				# triangle keeps the surface count, so material overrides by index stay aligned.
-				built = []
-				built.resize(Mesh.ARRAY_MAX)
-				built[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.ZERO, Vector3.ZERO])
-				if not _warned.has(mesh.get_instance_id()):
-					_warned[mesh.get_instance_id()] = true
-					GSLog.warn(CHANNEL, "sight cut removed a whole surface", {"mesh": mesh.resource_name, "surface": s})
-			result.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, built)
-		if result.get_surface_count() > s:
-			result.surface_set_material(s, mesh.surface_get_material(s))
-	if removed == 0:
-		return {"mesh": mesh, "removed": 0, "near": 0.0, "far": 0.0}
-	return {"mesh": result, "removed": removed, "near": near, "far": far}
-
-
-## The flags of a surface format [param format] that [method ArrayMesh.add_surface_from_arrays] takes back: each custom
-## channel's format, 8 bone weights and compression (the per-array bits it works out from the arrays itself).
-static func _surface_flags(format: int) -> int:
-	var keep := Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS | Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES | Mesh.ARRAY_FLAG_USE_2D_VERTICES
-	for shift in [Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM1_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM2_SHIFT, Mesh.ARRAY_FORMAT_CUSTOM3_SHIFT]:
-		keep |= Mesh.ARRAY_FORMAT_CUSTOM_MASK << int(shift)
-	return format & keep
-
-
 ## `[arrays, removed, points]` for one surface (non-indexed, every attribute interpolated), or `[]` when nothing is inside.
 static func _cut_surface(arrays: Array, to_space: Transform3D, planes: Array) -> Array:
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
