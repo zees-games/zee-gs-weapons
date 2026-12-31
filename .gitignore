@@ -29,6 +29,8 @@ export_presets.cfg
 
 # Screenshots are evidence for a review, not assets.
 /screenshots/
+# Scenery copied from Zombie Zone for tools/media_shot.sh.
+/media_scenery/
 
 # OS
 .DS_Store

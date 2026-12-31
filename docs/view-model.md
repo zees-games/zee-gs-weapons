@@ -1,4 +1,4 @@
-<p align="right"><a href="README.md">← Back to docs</a></p>
+<p align="right"><a href="../README.md">← Back to README</a></p>
 
 # The view model: placement, orientation, motion and the arms
 
