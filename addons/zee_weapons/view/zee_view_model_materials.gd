@@ -97,52 +97,14 @@ func _build_light() -> void:
 ## Depth testing stays ON: `no_depth_test` stops a wall clipping but lets the arms and gun paint over each other. A sorting offset biases the order instead.
 ## It can still clip a wall the player is pressed against; ZeeViewOverlay draws the layer again, wall-free, while the wall response is active.
 func _set_on_top(root: Node) -> void:
-	for mesh in HandReach.meshes(root):
-		mesh.sorting_offset = 100.0
-		mesh.lod_bias = VIEW_LOD_BIAS
+	ClassDB.class_call_static(&"GSSimRigHooks", &"model_top", self, root, true)
 
-		# A view model casts no shadow: it is drawn half a metre from the camera at under life size, so its shadow
-		# would be a large dark smear ahead of the player with no object; the world model casts the shadow others see.
-		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-
-		# Each surface is its own material (one override flattened a rifle to a tan plank), duplicated from the imported one
-		# because a fresh StandardMaterial3D turns flat white and the import is shared with the third-person copy.
-		# It receives no shadow (the world's shadow map darkened it whenever the head was in shade); sun, ambient and key light still shade it.
-		if mesh.mesh != null and mesh.material_override == null:
-			for surface in mesh.mesh.get_surface_count():
-				mesh.set_surface_override_material(surface, _view_material(mesh.get_active_material(surface)))
-		elif mesh.material_override is BaseMaterial3D:
-			(mesh.material_override as BaseMaterial3D).disable_receive_shadows = true
-
-		if view_layer > 0:
-			mesh.layers = 1 << (view_layer - 1)
-
-	if _zclip:
-		ViewZClip.apply(root)
 
 ## The view copy of [param source], made once per source and finish and kept for good.
 ## Kept for good: when the last copy dies the engine drops its shader, and recompiling it stalled 60 ms per switch.
 func _view_material(source: Material) -> Material:
-	var key := "%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%s" % [source.get_instance_id() if source != null else 0, finish_materials,
-		finish_metal, finish_metal_roughness, finish_polymer_roughness, finish_wood_roughness, finish_lift,
-		finish_grain, finish_grain_scale, finish_detail, finish_detail_scale]
-	if _view_materials.has(key):
-		return _view_materials[key]
-	var material: Material = (source as StandardMaterial3D).duplicate() \
-		if source is StandardMaterial3D else StandardMaterial3D.new()
-	if material is BaseMaterial3D:
-		var base := material as BaseMaterial3D
-		base.disable_receive_shadows = true
-		SightFit.sharpen(base)
-		if finish_materials:
-			ZeeWeaponFinish.apply(base, finish_metal, finish_metal_roughness,
-				finish_polymer_roughness, finish_wood_roughness, finish_lift)
-			ZeeWeaponFinish.grain(base, finish_grain, finish_grain_scale)
-			ZeeWeaponFinish.detail(base, finish_detail, finish_detail_scale)
-	_view_materials[key] = material
-	# The source is pinned with its copy: an id of a freed material could be handed to another.
-	_view_sources.append(source)
-	return material
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"model_material", self, source, true)
+
 
 ## Every view material made so far, for a loading cover to draw once so their shaders compile
 ## under it.
