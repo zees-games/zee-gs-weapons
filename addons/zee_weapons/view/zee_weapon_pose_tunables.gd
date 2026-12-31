@@ -178,8 +178,6 @@ static func kick_defaults() -> Dictionary:
 
 ## Sets the kick numbers from a weapon's params; a key that is absent or not a number keeps the default.
 func apply_kick(params: Dictionary) -> void:
-	var base := ZeeWeaponPoseTunables.new()
-	for key: StringName in KICK_PARAMS:
-		var field: StringName = KICK_PARAMS[key]
-		var v: Variant = params.get(key, params.get(String(key)))
-		set(field, float(v) if (v is float or v is int) and is_finite(float(v)) else base.get(field))
+	ClassDB.class_call_static(&"GSSimRigHooks", &"kick_params", self, params)
+
+
