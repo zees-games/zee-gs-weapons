@@ -61,31 +61,8 @@ func _support_hand_at(f: float) -> Vector3:
 ## The support hand's keys for a gun fed by hand ([member ZeeWeaponArt.load_from]): bolt back, each round fetched, carried and pushed home, bolt closed. Built once per weapon.
 ## The round is drawn at the hand ([constant FEED_CARRY] above it) for the whole trip, because the round is placed from the hand and the two must not part.
 func _build_feed_keys(art: ZeeWeaponArt) -> PackedFloat64Array:
-	var carry := FEED_CARRY
-	var keys: Array = [[0.0, _fore_at, Vector3.ZERO], [0.06, _fore_at, Vector3.ZERO]]
-	var start := FEED_START
-	if _bolted:
-		keys.append([0.12, _bolt, Vector3.ZERO])
-		keys.append([0.20, _bolt_back, Vector3.ZERO])
-	# Fetched from below the gun, out of frame the first time and from a pouch nearer for the
-	# next, so a round at a time does not send the hand off screen between each.
-	var far := _well + Vector3(0.0, -0.26, 0.06)
-	var near := _entry - carry + Vector3(0.0, -0.13, 0.05)
-	var count := maxi(1, art.load_count)
-	var span := (FEED_END - start) / float(count)
-	for i in count:
-		var a := start + span * float(i)
-		keys.append([a, far if i == 0 else near, Vector3.ZERO])
-		keys.append([a + span * FEED_AT_ENTRY, _entry - carry, Vector3.ZERO])
-		keys.append([a + span * FEED_AT_SEAT, _well - carry, Vector3.ZERO])
-	if _bolted:
-		keys.append([0.75, _bolt_back, Vector3.ZERO])
-		keys.append([0.82, _bolt, Vector3.ZERO])
-		keys.append([0.92, _fore_at, Vector3.ZERO])
-	else:
-		keys.append([0.84, _fore_at, Vector3.ZERO])
-	keys.append([1.0, _fore_at, Vector3.ZERO])
-	return ReloadSequence.key_rows(keys)
+	return GSSimRigHooks.hand_feed(self, art, true)
+
 
 ## Where the muzzle is right now in world space, for a flash, a tracer and a shell; the simulation never reads it.
 func muzzle_transform() -> Transform3D:

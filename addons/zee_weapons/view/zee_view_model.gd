@@ -187,42 +187,7 @@ func _dress() -> void:
 ## Puts the hands on this weapon, measured from the weapon itself in the holder's space: a blaster's right hand round its grip,
 ## the left on the fore-end at 62%, a melee hand round its handle, a grenade's round its middle, each with the held axis.
 func _reach_for(art: ZeeWeaponArt) -> void:
-	var to_aim := _holder.transform
-	var r := HandReach.measure(art, _weapon, _holder)
-	var grip: Vector3 = r.grip
-	var fore: Vector3 = r.fore
-	var grip_axis: Vector3 = r.grip_axis
-	var fore_axis: Vector3 = r.fore_axis
-	var radius: float = r.radius
-
-	if _arms != null:
-		_arms.fit_glove_to(_weapon)
-	_has_well = art.has_magazine() and _weapon != null
-	_well = to_aim * art.magazine_transform().origin
-	# A round fed by hand from somewhere (the top, the muzzle): where its push in starts, and
-	# the bolt the hand works first, all in the same space as the well.
-	_feeds = _has_well and art.magazine_loose and art.load_from.length_squared() > 0.000001
-	_entry = to_aim * (art.magazine_offset + art.load_from)
-	_bolted = _feeds and art.bolt_pull.length_squared() > 0.000001
-	_bolt = to_aim * art.bolt_at
-	_bolt_back = to_aim * (art.bolt_at + art.bolt_pull)
-
-	_grip_at = to_aim * grip
-	_fore_at = to_aim * fore
-	# After the fore-end: the keys start and end on it.
-	_feed_keys = _build_feed_keys(art) if _feeds else PackedFloat64Array()
-	_grip_axis = (to_aim.basis * grip_axis).normalized()
-	_fore_axis = (to_aim.basis * fore_axis).normalized()
-	if _weapon == null:
-		# Bare fists, raised: closed round nothing, knuckles forward, leaning in a little.
-		_grip_axis = Vector3(-0.35, 1.0, -0.25).normalized()
-		_fore_axis = Vector3(0.35, 1.0, -0.25).normalized()
-	# In the view's metres: the holder's scale is the art's view_scale.
-	_grip_radius = radius * art.view_scale
-	_place_hands()
-	# Arms and the belt are built by their own classes, not through _set_on_top.
-	if _zclip:
-		ViewZClip.apply(self)
+	GSSimRigHooks.hand_reach(self, art, true)
 
 
 ## Removes whatever is in hand.
