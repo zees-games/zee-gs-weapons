@@ -145,10 +145,7 @@ func _reach_for(art: ZeeWeaponArt) -> void:
 
 ## Removes whatever is in hand.
 func clear() -> void:
-	_clear_models()
-	_art = null
-	_id = &""
-	_muzzle = Vector3.ZERO
+	GSSimRigHooks.clear_hand(self, true)
 
 
 ## The weapon currently drawn, or an empty name.
