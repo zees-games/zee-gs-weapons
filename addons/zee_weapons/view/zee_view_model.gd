@@ -112,31 +112,7 @@ func _ready() -> void:
 # --- Building ---------------------------------------------------------------
 
 func _build_structure() -> void:
-	if _built:
-		return
-
-	_animated = Node3D.new()
-	_animated.name = "Animated"
-	add_child(_animated)
-
-	# Aim is a node of its own because the aim hold is turned as well as moved: the hip hold is canted,
-	# the aim hold is straight down the sight, and moving only the position brought a canted gun end-on to the middle.
-	_aim_node = Node3D.new()
-	_aim_node.name = "Aim"
-	_animated.add_child(_aim_node)
-
-	_holder = Node3D.new()
-	_holder.name = "Holder"
-	_aim_node.add_child(_holder)
-	_hands_frame = Node3D.new()
-	_hands_frame.name = "HandsFrame"
-	add_child(_hands_frame)
-
-	if show_arms:
-		_build_arms()
-
-	_build_light()
-	_built = true
+	GSSimRigHooks.hand_structure(self, true)
 
 
 func _build_arms() -> void:

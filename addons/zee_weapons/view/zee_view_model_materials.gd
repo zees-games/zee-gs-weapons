@@ -3,7 +3,7 @@ extends "zee_view_model_wall.gd"
 
 ## View-layer materials and lights of ZeeViewModel, split out for file size.
 
-const ViewLights := preload("zee_view_lights.gd")
+var _world_lights := GSSimViewLights.new()
 const VIEW_LIGHT_GROUP := &"zee_view_light"
 ## Keeps each mesh on its finest level of detail: it is drawn a hand's length from the eye.
 const VIEW_LOD_BIAS := 128.0
@@ -63,35 +63,8 @@ static var _view_sources: Array = []
 
 ## The view model's own key and fill lights, on [member view_layer] alone. See [member view_light_energy].
 func _build_light() -> void:
-	if view_light_energy <= 0.0 or view_layer <= 0:
-		return
+	GSSimRigHooks.hand_light(self, true)
 
-	_light = DirectionalLight3D.new()
-	_light.name = "ViewLight"
-	_light.light_energy = view_light_energy
-	_light.light_cull_mask = 1 << (view_layer - 1)
-	# Visible to the wall-free pass's camera, which sees this layer alone.
-	_light.layers = _light.light_cull_mask
-	# A light for one object a metre from the eye casts nothing worth a shadow map, and it
-	# must not draw a second sun in the sky.
-	_light.shadow_enabled = false
-	_light.sky_mode = DirectionalLight3D.SKY_MODE_LIGHT_ONLY
-	_light.rotation_degrees = view_light_rotation
-	_light.add_to_group(VIEW_LIGHT_GROUP)
-	add_child(_light)
-	if view_fill_energy > 0.0:
-		var fill := _light.duplicate() as DirectionalLight3D
-		fill.name = "ViewFill"
-		fill.light_energy = view_fill_energy
-		fill.light_specular = 0.2
-		fill.rotation_degrees = view_fill_rotation
-		add_child(fill)
-	if keep_world_lights_off:
-		var sweeper := ViewLights.new()
-		sweeper.name = "ViewLights"
-		sweeper.layer = view_layer
-		sweeper.view_group = VIEW_LIGHT_GROUP
-		add_child(sweeper)
 
 ## Draws a part so it reads as a view model without breaking its own depth.
 ## Depth testing stays ON: `no_depth_test` stops a wall clipping but lets the arms and gun paint over each other. A sorting offset biases the order instead.
