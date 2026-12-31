@@ -254,17 +254,7 @@ func belt_feed() -> Node3D:
 
 
 func _build_belt(art: ZeeWeaponArt) -> void:
-	_belt = null
-	if not art.belt_feed or _weapon == null:
-		return
-	var box := HandReach.bounds_in(_weapon, _weapon)
-	if box.size == Vector3.ZERO:
-		return
-	var tray := Vector3(box.position.x * 0.8, box.position.y + box.size.y * 0.62, box.position.z + box.size.z * 0.5) + art.belt_offset
-	_belt = BeltFeed.new()
-	_belt.name = "BeltFeed"
-	_weapon.add_child(_belt)
-	_belt.build(tray + Vector3(-0.07, -0.10, 0.0), tray)
+	GSSimRigHooks.belt_build(self, art, true)
 
 
 ## True when the weapon in hand throws a spent case ([member ZeeWeaponArt.ejects]).
@@ -449,27 +439,11 @@ func arms_hidden_by_scope() -> bool:
 
 ## Puts a part built in code ([method _add_part]'s other half) on the weapon.
 func _add_built(part: Node3D, at: Transform3D) -> Node3D:
-	if part == null:
-		return null
-	_holder.add_child(part)
-	part.transform = at
-	_set_on_top(part)
-	return part
+	return GSSimRigHooks.hand_attach(self, part, at, true)
 
 
 func _add_part(path: String, at: Transform3D) -> Node3D:
-	if path == "":
-		return null
-
-	var part := art_provider.instantiate(path)
-
-	if part == null:
-		return null
-
-	_holder.add_child(part)
-	part.transform = at
-	_set_on_top(part)
-	return part
+	return GSSimRigHooks.hand_load(self, path, at, true)
 
 
 ## Measures the muzzle, honouring an override on the art.
