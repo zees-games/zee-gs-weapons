@@ -78,109 +78,23 @@ func _magazine(part: StringName, pistol: bool) -> void:
 
 
 func _revolver(eject: int, missing: int) -> void:
-	_add(&"open", 0.12, &"open", &"cylinder")
-	_add(&"dump", 0.12, &"dump", &"cylinder", Vector3(0.0, 0.02, 0.0))
-	var single := str(_spec.get("loader", "speedloader")) == "single"
-	if single:
-		loaded = missing
-		for i in missing:
-			_add(StringName("fetch_%d" % i), 0.30 / missing, &"open", &"near" if i > 0 else &"pouch")
-			_add(StringName("load_%d" % i), 0.24 / missing, &"open", &"cylinder", Vector3(0.0, 0.02, 0.03))
-	else:
-		loaded = missing
-		_add(&"fetch", 0.16, &"open", &"pouch")
-		_add(&"load", 0.16, &"open", &"cylinder", Vector3(0.0, 0.03, 0.04))
-		_add(&"twist", 0.06, &"open", &"cylinder", Vector3(0.0, 0.025, 0.035))
-	_add(&"close", 0.10, &"cant", &"cylinder", Vector3(0.03, 0.0, 0.0))
-	_add(&"return", 0.10, &"settle", &"fore")
-	_add(&"rest", 0.05, &"rest", &"fore")
-	_eject_cases(&"casing", eject, &"dump", &"cylinder")
-	if single:
-		for i in missing:
-			props.append({"part": &"round", "segments": [[_mid(StringName("fetch_%d" % i)), _t1(StringName("load_%d" % i)), "hand", Vector3.ZERO, 0]]})
-	else:
-		# The loader leaves with the hand at the twist: dropped at the cylinder it read as a second cylinder beside the gun's own.
-		props.append({"part": &"speedloader", "segments": [[_mid(&"fetch"), _t1(&"twist"), "hand", Vector3.ZERO, 0]]})
+	GSSimRigHooks.reload_revolver(self, eject, missing, true)
 
 
 func _launcher(eject: int, count: int) -> void:
-	_add(&"open", 0.10, &"break", &"breech")
-	_add(&"eject", 0.08 + 0.02 * eject, &"break", &"breech", Vector3(0.0, 0.03, 0.03))
-	# A rocket is long and carried alone: from the pouch at the grenade's pace it stayed under the screen until
-	# late in the reload (zz_rpg). The hand takes it quickly, then holds it up beside the tube before loading it.
-	var rocket := str(_spec.get("round", "grenade")) == "rocket"
-	for i in count:
-		_add(StringName("fetch_%d" % i), (0.14 if rocket else 0.34) / count, &"break", &"pouch" if i == 0 else &"near")
-		if rocket:
-			_add(StringName("raise_%d" % i), 0.12 / count, &"break", &"breech", Vector3(-0.10, -0.08, 0.0))
-		_add(StringName("load_%d" % i), (0.34 if rocket else 0.26) / count, &"break", &"breech", Vector3(0.0, 0.01, 0.02))
-	_add(&"close", 0.10, &"cant", &"breech", Vector3(0.0, 0.05, 0.0))
-	_add(&"return", 0.08, &"settle", &"fore")
-	_add(&"rest", 0.04, &"rest", &"fore")
-	_eject_cases(StringName(str(_spec.get("case", "grenade_case"))), eject, &"eject", &"breech")
-	for i in count:
-		props.append({"part": StringName(str(_spec.get("round", "grenade"))), "segments": [[_mid(StringName("fetch_%d" % i)), _t1(StringName("load_%d" % i)), "hand", Vector3.ZERO, 0]]})
+	GSSimRigHooks.reload_launcher(self, eject, count, true)
 
 
 func _tube(count: int, start_share: float) -> void:
-	var per := (1.0 - start_share) / float(count) if start_share > 0.0 else 0.6 / float(count)
-	_add(&"roll", start_share if start_share > 0.0 else 0.14, &"roll", &"under", Vector3(0.0, -0.04, 0.02))
-	# The arsenal ends the reload as the last round lands, so the way back to the hold comes out of the last round's
-	# share: with none, the gun and the hand jumped from the roll to the hold in the reload's final frame.
-	for i in count:
-		var share := per * (0.55 if empty and i == count - 1 else (0.6 if i == count - 1 else 1.0))
-		_add(StringName("fetch_%d" % i), share * 0.5, &"roll", &"pouch" if i == 0 else &"near")
-		_add(StringName("push_%d" % i), share * 0.5, &"roll", &"under", Vector3(0.0, -0.01, -0.03))
-	if empty:
-		_add(&"pump_back", per * 0.2, &"cant", &"fore", Vector3(0.0, 0.0, 0.10))
-		_add(&"pump", per * 0.15, &"cant", &"fore")
-		_add(&"rest", per * 0.1, &"rest", &"fore")
-	else:
-		_add(&"return", per * 0.28, &"settle", &"fore")
-		_add(&"rest", per * 0.12, &"rest", &"fore")
-	for i in count:
-		props.append({"part": StringName(str(_spec.get("round", "shell"))), "segments": [[_mid(StringName("fetch_%d" % i)), _t1(StringName("push_%d" % i)), "hand", Vector3.ZERO, 0]]})
+	GSSimRigHooks.reload_tube(self, count, start_share, true)
 
 
 func _bolt(clips: int) -> void:
-	_add(&"lift", 0.08, &"port", &"fore", Vector3.ZERO, &"bolt")
-	_add(&"bolt_up", 0.06, &"port", &"fore", Vector3.ZERO, &"bolt", Vector3(0.0, 0.03, 0.0))
-	_add(&"bolt_back", 0.08, &"port", &"fore", Vector3.ZERO, &"bolt", Vector3(0.0, 0.03, 0.09))
-	for c in clips:
-		_add(StringName("fetch_%d" % c), 0.24 / clips, &"port", &"pouch" if c == 0 else &"near", Vector3.ZERO, &"bolt", Vector3(0.0, 0.03, 0.09))
-		_add(StringName("clip_%d" % c), 0.10 / clips, &"port", &"port", Vector3(0.0, 0.07, 0.0), &"bolt", Vector3(0.0, 0.03, 0.09))
-		_add(StringName("press_%d" % c), 0.12 / clips, &"port", &"port", Vector3(0.0, 0.02, 0.0), &"bolt", Vector3(0.0, 0.03, 0.09))
-	_add(&"bolt_fwd", 0.08, &"port", &"fore", Vector3.ZERO, &"bolt", Vector3(0.0, 0.03, 0.0))
-	_add(&"bolt_down", 0.05, &"port", &"fore", Vector3.ZERO, &"bolt")
-	_add(&"return", 0.06, &"settle", &"fore")
-	_add(&"rest", 0.05, &"rest", &"fore")
-	_eject_cases(&"casing", ejected, &"bolt_back", &"port")
-	for c in clips:
-		props.append({"part": &"clip", "segments": [[_mid(StringName("fetch_%d" % c)), _t1(StringName("clip_%d" % c)), "hand", Vector3.ZERO, 0],
-			[_t1(StringName("clip_%d" % c)), _t1(StringName("press_%d" % c)), "at", (_anchors[&"port"] as Vector3) + Vector3(0.0, 0.05, 0.0), 0]]})
+	GSSimRigHooks.reload_bolt(self, clips, &"clip", true)
 
 
 func _belt(stub: bool) -> void:
-	_add(&"lift", 0.07, &"heavy", &"cover")
-	_add(&"cover_open", 0.07, &"heavy", &"cover", Vector3(0.0, 0.09, -0.02))
-	_add(&"box_grab", 0.06, &"heavy", &"well", Vector3(0.0, -0.02, 0.0))
-	_add(&"box_out", 0.09, &"heavy", &"below")
-	_add(&"fetch", 0.13, &"heavy", &"pouch")
-	_add(&"box_in", 0.11, &"heavy", &"well", Vector3(0.0, -0.03, 0.0))
-	_add(&"belt_lay", 0.10, &"heavy", &"cover", Vector3(0.0, 0.02, 0.0))
-	_add(&"cover_close", 0.08, &"heavy", &"cover", Vector3(0.0, 0.10, -0.02))
-	_add(&"slap", 0.05, &"heavy", &"cover")
-	if empty:
-		_add(&"charge", 0.07, &"cant", &"fore", Vector3.ZERO, &"bolt")
-		_add(&"charge_back", 0.06, &"cant", &"fore", Vector3.ZERO, &"bolt", Vector3(0.0, 0.0, 0.09))
-	_add(&"return", 0.08, &"settle", &"fore")
-	_add(&"rest", 0.05, &"rest", &"fore")
-	own_out = [_t0(&"box_grab"), _t1(&"box_in")]
-	props.append({"part": &"ammo_box", "segments": [[_t0(&"box_out"), _t1(&"box_out") + 0.06, "fall", _anchors[&"well"], 0]]})
-	props.append({"part": &"ammo_box", "segments": [[_mid(&"fetch"), _t1(&"box_in"), "hand", Vector3.ZERO, 0]]})
-	props.append({"part": &"belt", "segments": [[_t1(&"box_in"), _t1(&"belt_lay"), "hand", Vector3.ZERO, 0], [_t1(&"belt_lay"), _t1(&"slap"), "at", _anchors[&"cover"], 0]]})
-	if stub:
-		props.append({"part": &"belt", "segments": [[_t1(&"cover_open"), _t1(&"cover_open") + 0.08, "fall", _anchors[&"cover"], 0]]})
+	GSSimRigHooks.reload_belt(self, stub, true)
 
 
 ## [param count] cases thrown from [param from] through phase [param phase], each a little after the last.
