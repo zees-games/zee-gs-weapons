@@ -41,6 +41,8 @@ const RAYS := 3
 ## strike damage in a game that supplied its own damage tables and never thought about
 ## the alt-fire. A game that wants its own assigns this.
 var strike_type: GSDamageType = null
+var _payload_type: Script = GSShot
+var _damage_type: Script = ZeeWeaponDamage
 
 
 ## The weapon whose numbers this bash is using, and the damage type it deals.
@@ -74,46 +76,7 @@ static func can_bash(weapon: GSWeaponDef) -> bool:
 
 
 func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
-	var damage := DEFAULT_DAMAGE
-	var reach := DEFAULT_REACH
-	var type: GSDamageType = null
-
-	if def != null:
-		damage = def.param_float(&"bash_damage", DEFAULT_DAMAGE)
-		reach = def.param_float(&"bash_reach", DEFAULT_REACH)
-
-	var out := GSWeaponOutcome.of(GSWeaponOutcome.KIND_SWING)
-
-	var shot := GSShot.make(_shot_id(), ctx.entity, ctx.tick, ctx.index)
-	shot.origin = ctx.origin
-	shot.direction = ctx.direction
-	shot.damage = damage
-	shot.max_range = reach
-	shot.replayed = ctx.replayed
-	shot.pellet_count = RAYS
-	# Fixed rather than hashed, for the same reason melee is: a swing that scattered
-	# differently every time would sometimes miss a target standing still in front of
-	# it, which reads as broken rather than as spread.
-	shot.fixed_pattern = true
-	shot.spread = ARC_DEGREES * 0.5
-
-	type = _strike_type()
-	if type != null:
-		shot.damage_type = type
-
-	shot.scatter()
-	out.add_shot(shot)
-
-	# The cadence is the bash's, not the weapon's: a bash must not put the gun on its
-	# own fire cooldown, and the rig applies this rather than the arsenal.
-	out.cooldown_ticks = cooldown_for(def)
-	# A bash spends no ammunition. Stated rather than left to the definition, because
-	# the definition's cost is what a *shot* costs and a bash is not one.
-	out.ammo_used = 0
-	out.recoil = Vector2(0.8, 0.0)
-	out.add_event({"event": "bash", "weapon": String(_shot_id())})
-
-	return out
+	return GSSimWeaponUse.new().bash(self, ctx)
 
 
 ## The id a bash's damage is billed to.
