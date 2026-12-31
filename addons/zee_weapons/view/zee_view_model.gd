@@ -471,22 +471,7 @@ func reload_parts_shown(part: StringName = &"") -> int:
 
 
 func _end_sequence() -> void:
-	_seq = null
-	_seq_ran = false
-	_release = 0.0
-	if _pose != null:
-		_pose.set_reload_release(0.0, 0.0)
-	if _props != null:
-		_props.queue_free()
-		_props = null
-	if _art != null:
-		_pose.tunables.reload_keys = _default_reload_keys()
-		if _magazine != null:
-			_magazine.visible = _magazine_at_rest()
-			_magazine.transform = _art.magazine_transform()
-		var own := _own_magazine()
-		if own != null:
-			own.visible = true
+	GSSimRigHooks.zee_end_sequence(self)
 
 
 func _default_reload_keys() -> Array:
