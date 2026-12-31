@@ -243,16 +243,6 @@ func thrown_span_for(id: StringName) -> float:
 	return float(value_for(id, "thrown_span"))
 
 
-## How much of the art's hip roll is kept: 1 is the table's full cant, 0 holds the gun upright.
-func hip_cant_for(id: StringName) -> float:
-	return float(value_for(id, "hip_cant"))
-
-
-## Degrees the barrel leans toward the screen's middle at the hip, as drawn. The view model turns the gun to it.
-func hip_lean_for(id: StringName) -> float:
-	return float(value_for(id, "hip_lean"))
-
-
 ## Metres out at which the hip barrel crosses the screen's centre; 0 stands it up by `hip_lean` instead.
 func hip_zero_for(id: StringName) -> float:
 	return float(value_for(id, "hip_zero"))
@@ -261,11 +251,6 @@ func hip_zero_for(id: StringName) -> float:
 ## How much a hit shakes the view and wobbles the aim while this weapon is held, on top of the server's `sv_hit_*` numbers: 0 steady, 1 as set.
 func hit_flinch_for(id: StringName) -> float:
 	return float(value_for(id, "hit_flinch_multiplier"))
-
-
-## Degrees of the glowing dot on a model's own front post when aimed; 0 draws none.
-func sight_dot_for(id: StringName) -> float:
-	return float(value_for(id, "sight_dot"))
 
 
 ## Degrees of the see-through hole cut along the aim line through the gun's own rear sight or housing; 0 cuts none.
@@ -315,12 +300,6 @@ func strafe_for(id: StringName) -> Dictionary:
 		if v >= 0.0:
 			out[key] = v
 	return out
-
-
-## Metres added to the art's hip place (view space: +X right, +Y up, +Z toward the eye).
-func view_shift_for(id: StringName) -> Vector3:
-	return Vector3(float(value_for(id, "view_shift_x")), float(value_for(id, "view_shift_y")),
-		float(value_for(id, "view_shift_z")))
 
 
 ## The simulation-side numbers as one canonical JSON line, for a replicated cvar or a handshake.

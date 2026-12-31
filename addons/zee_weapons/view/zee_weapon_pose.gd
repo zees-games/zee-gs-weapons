@@ -272,12 +272,6 @@ func set_reload(fraction: float) -> void:
 	_reload = clampf(fraction, 0.0, 1.0) if is_finite(fraction) else _reload
 
 
-## A reload cut at [param at] (0 to 1) whose pose is still [param weight] (1 just cut, 0 home) in the gun.
-func set_reload_release(at: float, weight: float) -> void:
-	_release_at = clampf(at, 0.0, 1.0) if is_finite(at) else 0.0
-	_release = clampf(weight, 0.0, 1.0) if is_finite(weight) else 0.0
-
-
 ## A charged weapon's draw, 0 to 1.
 func set_charge(fraction: float) -> void:
 	_charge = clampf(fraction, 0.0, 1.0) if is_finite(fraction) else _charge

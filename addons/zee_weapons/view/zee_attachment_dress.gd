@@ -20,11 +20,6 @@ static func apply(weapon: Node3D, fitting: GSWeaponFitting, forward: Vector3, be
 	return GSSimRigHooks.zee_dress(weapon, fitting, forward, before)
 
 
-## How far along [param forward] a muzzle attachment's mesh ends, in [param weapon]'s space; the one measure client and server share.
-static func muzzle_reach_in(weapon: Node3D, part: Node3D, forward: Vector3) -> float:
-	return _far_end(_bounds(part, weapon), forward.normalized())
-
-
 static var _reach_cache: Dictionary = {}
 
 
@@ -41,12 +36,6 @@ static func clear(state: Dictionary) -> void:
 	for node: Node3D in state.get("hidden", []):
 		if is_instance_valid(node):
 			node.visible = true
-
-
-static func _glass_of(root: Node) -> MeshInstance3D:
-	for child in root.find_children("*_glass", "MeshInstance3D", true, false):
-		return child as MeshInstance3D
-	return null
 
 
 ## The bounds of [param node]'s meshes in [param space]'s local space, walking the parents' own transforms (no tree needed).
@@ -75,11 +64,4 @@ static func _far_end(box: AABB, f: Vector3) -> float:
 	var t := -INF
 	for i in 8:
 		t = maxf(t, box.get_endpoint(i).dot(f))
-	return t
-
-
-static func _near_end(box: AABB, f: Vector3) -> float:
-	var t := INF
-	for i in 8:
-		t = minf(t, box.get_endpoint(i).dot(f))
 	return t

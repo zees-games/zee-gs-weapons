@@ -67,16 +67,6 @@ static func _brass() -> StandardMaterial3D:
 	return _material(Color(0.85, 0.62, 0.22), 0.6, 0.35)
 
 
-## A pistol or rifle cartridge standing on its base; a spent one has no bullet.
-static func _cartridge(radius: float, tall: float, live: bool) -> Node3D:
-	var root := Node3D.new()
-	root.name = "Round" if live else "Casing"
-	_cylinder(root, radius, tall, Vector3(0.0, tall * 0.5, 0.0), _brass())
-	if live:
-		_cylinder(root, radius * 0.8, tall * 0.4, Vector3(0.0, tall * 1.2, 0.0), _material(Color(0.55, 0.36, 0.24), 0.5, 0.4))
-	return root
-
-
 ## A red shotgun shell with a brass head, 7 cm: bright enough to read in a moving hand.
 static func _shell() -> Node3D:
 	var root := Node3D.new()
@@ -129,18 +119,6 @@ static func _rocket() -> Node3D:
 	for i in 2:
 		_box(root, Vector3(0.004, 0.06, 0.09), Vector3(0.0, 0.03, 0.0), dark, Basis(Vector3.UP, PI * 0.5 * i))
 	return holder
-
-
-## A speedloader: a dark ring with six rounds standing in it, no wider than the cylinder it feeds. At 44 mm (before the
-## sequence's own scale) it was drawn 1.7 times the revolver's cylinder.
-static func _speedloader() -> Node3D:
-	var root := Node3D.new()
-	root.name = "Speedloader"
-	_cylinder(root, 0.0145, 0.01, Vector3(0.0, 0.005, 0.0), _material(Color(0.12, 0.13, 0.16), 0.3, 0.6))
-	for i in 6:
-		var a := TAU * float(i) / 6.0
-		_cylinder(root, 0.004, 0.022, Vector3(cos(a) * 0.0095, 0.02, sin(a) * 0.0095), _brass())
-	return root
 
 
 ## A stripper clip of five rifle rounds in a row.

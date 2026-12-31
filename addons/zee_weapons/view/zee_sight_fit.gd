@@ -43,12 +43,6 @@ static func fit(art: ZeeWeaponArt, weapon: Node3D, holder: Node3D, dressed_line:
 	return ClassDB.class_call_static(&"GSSimRigHooks", &"fit_sight", art, weapon, holder, dressed_line, near, dot_degrees, true)
 
 
-## The sight line straight through [param rear], the point the art names on its own sight.
-static func _written_line(art: ZeeWeaponArt, weapon: Node3D, holder: Node3D, rear: Vector3) -> Dictionary:
-	var back: Vector3 = measure(weapon, holder, art.model_forward).get("back", rear)
-	return {"rear": rear, "front": rear + art.model_forward.normalized() * WRITTEN_SPAN, "back": back}
-
-
 ## [method IronSight.measure], cached by everything it reads: each mesh under [param weapon], its transform into
 ## [param holder], the material on each surface and [param forward]. The measure walks every triangle in GDScript
 ## (27 ms for the SMG), so only the first equip pays it; any change of key gives a fresh walk. A copy is returned.
@@ -146,15 +140,6 @@ static func red_of(sight: Node3D) -> Node3D:
 		if child is Node3D and child.has_meta(&"window"):
 			return child
 	return null
-
-
-## Sharpens a view material's textures at a grazing angle (a sight's top seen edge-on), keeping its filter's kind.
-static func sharpen(material: BaseMaterial3D) -> void:
-	match material.texture_filter:
-		BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS:
-			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-		BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS:
-			material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST_WITH_MIPMAPS_ANISOTROPIC
 
 
 static func _job_from_cmdline() -> bool:

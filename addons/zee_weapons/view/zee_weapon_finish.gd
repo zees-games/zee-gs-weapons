@@ -49,21 +49,6 @@ static func detail(material: BaseMaterial3D, amount: float, scale: float) -> boo
 	return ClassDB.class_call_static(&"GSSimRigHooks", &"finish_detail", material, amount, scale, true)
 
 
-static func _grain_roughness(amount: float) -> Texture2D:
-	return GSSimRigHooks.finish_map("grain", amount, true)
-
-
-static func _wear_albedo(amount: float) -> Texture2D:
-	return GSSimRigHooks.finish_map("wear", amount, true)
-
-
-## A seamless noise texture, coloured by [param ramp], or a normal map of strength [param bump] when that is over 0.
-static func _noise_texture(
-	key: String, size: int, noise_seed: int, frequency: float, fractal: FastNoiseLite.FractalType, ramp: Gradient, bump: float
-) -> Texture2D:
-	return GSSimRigHooks.finish_noise(key, size, noise_seed, frequency, fractal, ramp, bump)
-
-
 ## Which kind a material name is, or an empty name when it is not one of these.
 static func kind_of(material_name: String) -> StringName:
 	var n := material_name.to_lower()
@@ -120,12 +105,6 @@ static func _materials(model: Node) -> Array[BaseMaterial3D]:
 	return GSSimRigHooks.finish_materials(model)
 
 
-static func _albedo(material: BaseMaterial3D) -> float:
-	return GSSimRigHooks.finish_albedo(material)
-
-
 ## The mean of a texture: linear luminance for a colour one, else the mean of [param channel]. 1 when it cannot be read.
 static func _mean(texture: Texture2D, colour: bool, channel: int) -> float:
 	return GSSimRigHooks.finish_mean(texture, colour, channel)
-
-

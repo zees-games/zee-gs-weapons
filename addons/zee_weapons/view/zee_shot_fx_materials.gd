@@ -93,16 +93,6 @@ static func _mark_mat() -> StandardMaterial3D:
 	return GSSimRigHooks.zee_shot_asset("_mark_material")
 
 
-## How much larger an impact is drawn for being far away: 1 within six metres, rising to
-## 4 at twenty-four. A tracer is held to a width on screen for the same reason; this is a gentler curve,
-## because a spark the size of a door at range reads as an explosion.
-func _distance_scale(at: Vector3) -> float:
-	var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
-	if camera == null:
-		return 1.0
-	return clampf(camera.global_position.distance_to(at) / 6.0, 1.0, 4.0)
-
-
 ## Lays a unit box along [param along], centred on [param centre], [param span] long.
 static func _place_along(
 	node: Node3D, centre: Vector3, along: Vector3, span: float, width: float

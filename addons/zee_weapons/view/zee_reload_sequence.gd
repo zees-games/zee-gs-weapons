@@ -97,15 +97,6 @@ func _belt(stub: bool) -> void:
 	GSSimRigHooks.reload_belt(self, stub, true)
 
 
-## [param count] cases thrown from [param from] through phase [param phase], each a little after the last.
-func _eject_cases(part: StringName, count: int, phase: StringName, from: StringName) -> void:
-	var t0 := _t0(phase)
-	var span := maxf(_t1(phase) - t0, 0.02)
-	for i in count:
-		var start := t0 + span * 0.6 * float(i) / float(maxi(count, 1))
-		props.append({"part": part, "segments": [[start, minf(start + 0.10, 1.0), "eject", _anchors.get(from, _grip), i]]})
-
-
 func _add(name: StringName, weight: float, gun: StringName, left_at: StringName, left_off := Vector3.ZERO, right_at: StringName = &"grip", right_off := Vector3.ZERO) -> void:
 	GSSimRigHooks.reload_add(self, name, weight, gun, left_at, left_off, right_at, right_off)
 

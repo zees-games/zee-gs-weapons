@@ -145,16 +145,6 @@ static func _warn_once(mesh: Mesh, message: String, fields: Dictionary) -> void:
 		GSLog.warn(CHANNEL, message, fields)
 
 
-static func _to_space(mi: Node, space: Node3D) -> Transform3D:
-	var to_space := Transform3D.IDENTITY
-	var walk: Node = mi
-	while walk != null and walk != space:
-		if walk is Node3D:
-			to_space = (walk as Node3D).transform * to_space
-		walk = walk.get_parent()
-	return to_space
-
-
 ## `{mesh, removed, near, far}`: [param mesh] with the region taken out of each triangle surface; the mesh itself when nothing is.
 static func _cut_mesh(mesh: Mesh, to_space: Transform3D, planes: Array, cut: Dictionary) -> Dictionary:
 	if mesh is PrimitiveMesh:

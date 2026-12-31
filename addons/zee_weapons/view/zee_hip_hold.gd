@@ -48,13 +48,6 @@ static func converged(art: ZeeWeaponArt, roll: float, zero: float, depth: float 
 	return rot
 
 
-## Whether [param forward] lies along the Z axis, either way: the models whose bore roll leaves alone.
-static func _along_z(forward: Vector3) -> bool:
-	var f := forward.normalized()
-	return absf(f.z) > 0.9999
-
-
-
 ## The hip yaw (degrees, positive muzzle-in) that draws a barrel held at [param hold] leaning [param lean] degrees
 ## toward the screen's middle: the `hip_zero` 0 hold, which stands the barrel up instead of pointing it at the centre.
 static func hip_yaw(hold: Vector3, lean: float) -> float:
