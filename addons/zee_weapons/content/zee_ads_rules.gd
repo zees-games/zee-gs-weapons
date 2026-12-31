@@ -202,11 +202,6 @@ func recoil_for(id: StringName) -> float:
 	return float(value_for(id, "recoil_multiplier"))
 
 
-## What is left of the sway and bob at full aim, on top of `mp_vm_aim_steadiness`.
-func sway_for(id: StringName) -> float:
-	return float(value_for(id, "sway_multiplier"))
-
-
 ## How much bigger than the art's own hip scale the gun is drawn (aimed, the sight still lines up).
 func view_scale_for(id: StringName) -> float:
 	return float(value_for(id, "view_scale"))
@@ -263,11 +258,6 @@ func red_dot_for(id: StringName) -> Dictionary:
 	return {"window": float(value_for(id, "red_dot_window")), "size": float(value_for(id, "red_dot_size")),
 		"brightness": float(value_for(id, "red_dot_brightness")), "color": Color.html(str(value_for(id, "red_dot_color"))),
 		"on": bool(value_for(id, "red_dot"))}
-
-
-## Whether a shot leaves along the barrel the wall has pushed (server rule; false keeps it on the crosshair).
-func wall_shot_for(id: StringName) -> bool:
-	return bool(value_for(id, "wall_shot"))
 
 
 ## The wall response's numbers for [param id]: reach (share of the gun's real length), margin (m), stiffness, damping,

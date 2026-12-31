@@ -279,12 +279,6 @@ func _default_reload_keys() -> Array:
 	return GSSimRigHooks.default_reload_keys(self, true)
 
 
-func _animate_sequence(f: float) -> void:
-	var reload := _seq.native_sequence()
-	if reload != null:
-		reload.show_plain(self, f)  # perf-lint: allow dynamic_call optional native class, one call per frame
-
-
 ## A charged weapon's draw, 0 to 1.
 func on_charge(fraction: float) -> void:
 	GSSimRigHooks.zee_charge(self, fraction, false)

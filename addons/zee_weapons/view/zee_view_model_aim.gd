@@ -25,10 +25,6 @@ func hip_zero() -> float:
 	return ads_rules.hip_zero_for(id) if ads_rules != null else float(ZeeAdsRules.SPECS["hip_zero"]["default"])
 
 
-func _toggles() -> bool:
-	return ads_rules != null and _art != null and ads_rules.toggle_for(_art.id)
-
-
 ## Whether the weapon in hand can be aimed at all (melee and throwables cannot).
 func can_aim() -> bool:
 	return _art != null and _art.aim_enabled and (ads_rules == null or ads_rules.enabled_for(_art.id))
@@ -132,12 +128,6 @@ func _view_rules() -> Array:
 	return [] if ads_rules == null or _art == null else ads_rules.view_row_for(_art.id)
 
 
-## The holder's transform at full aim: down the measured sight line, or the art's written
-## aim hold when there is none.
-func _aim_target() -> Transform3D:
-	return _sight_aim if not _sight_line.is_empty() else _art.aim_transform()
-
-
 ## Fits [param art]'s sight on the mesh just built (see zee_sight_fit.gd) and keeps the aim hold that puts it through the eye.
 func _fit_sight(art: ZeeWeaponArt) -> void:
 	ClassDB.class_call_static(&"GSSimRigHooks", &"model_sight", self, art, true)
@@ -149,11 +139,6 @@ func sight_points() -> Dictionary:
 		return {}
 	var to_view := _animated.transform * _aim_node.transform * _holder.transform
 	return {"rear": to_view * (_sight_line.rear as Vector3), "front": to_view * (_sight_line.front as Vector3)}
-
-
-## Smoothstep, so the weapon leaves the hip and arrives at the eye gently.
-static func _ease(x: float) -> float:
-	return x * x * (3.0 - 2.0 * x)
 
 
 ## Tells the rig how the holder is moving and looking this frame.

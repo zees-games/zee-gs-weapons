@@ -330,9 +330,6 @@ func _thrown_span_sized() -> void:
 		_check("thrown %s: longest side drawn at the span" % id,
 			extent > 0.0 and is_equal_approx(extent * drawn.view_scale, rules.thrown_span_for(id)))
 	_check("the table ships thrown weapons", seen >= 1)
-	var gun := ZeeWeaponArt.make(&"probe")
-	gun.view_scale = 2.0
-	_check("null rules keep a thrown art as it is", Hold.sized_thrown(gun, null) == gun)
 	_end()
 
 

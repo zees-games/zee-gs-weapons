@@ -25,8 +25,6 @@ const GUN := {
 const MODES := {"hand": 1.0, "rhand": 2.0, "at": 3.0, "fall": 8.0, "eject": 10.0}
 ## Where `GSSimReloadSequence.frame` puts the hands and the gun's own magazine.
 const LEFT := 0
-const RIGHT := 3
-const OWN_OUT := 10
 const ANSWER := 13
 ## Gun length per style the parts are sized for; a model drawn at another size scales them with it.
 const REAL_LENGTH := {&"pistol": 0.22, &"revolver": 0.28, &"magazine": 0.85, &"cell": 0.8, &"tube": 1.0, &"bolt": 1.1, &"belt": 1.1, &"launcher": 0.75}
@@ -101,13 +99,6 @@ func _add(name: StringName, weight: float, gun: StringName, left_at: StringName,
 	GSSimRigHooks.reload_add(self, name, weight, gun, left_at, left_off, right_at, right_off)
 
 
-func _point(row: Variant, anchor: StringName, offset: Vector3) -> Vector3:
-	if row is Array and (row as Array).size() == 2 and row[1] is Array and (row[1] as Array).size() == 3:
-		anchor = StringName(str(row[0]))
-		offset = Vector3(float(row[1][0]), float(row[1][1]), float(row[1][2]))
-	return (_anchors.get(anchor, _anchors.get(&"fore", Vector3.ZERO)) as Vector3) + offset
-
-
 ## Weights to times, then the keys. Props were written against the cumulative weights, so they are rescaled too.
 func _finish() -> void:
 	GSSimRigHooks.reload_finish(self, true)
@@ -136,46 +127,10 @@ func answer(f: float) -> PackedFloat64Array:
 	return zeros
 
 
-## GameSpice Sim's composed reload, which the view model draws in one call a frame.
-func native_sequence() -> RefCounted:
-	return _native
-
-
-func _phase(name: StringName) -> Dictionary:
-	for p: Dictionary in phases:
-		if p.name == name:
-			return p
-	return {}
-
-
-## Phase times in cumulative weight, before _finish turns them into fractions.
-func _t0(name: StringName) -> float:
-	var t := 0.0
-	for p: Dictionary in phases:
-		if p.name == name:
-			return t
-		t += float(p.w)
-	return t
-
-
-func _t1(name: StringName) -> float:
-	return _t0(name) + float(_phase(name).get("w", 0.0))
-
-
-func _mid(name: StringName) -> float:
-	return (_t0(name) + _t1(name)) * 0.5
-
-
 ## The support hand at [param f], in Aim space.
 func left_hand(f: float) -> Vector3:
 	var a := answer(f)
 	return Vector3(a[LEFT], a[LEFT + 1], a[LEFT + 2])
-
-
-## The firing hand's offset from its grip at [param f].
-func right_offset(f: float) -> Vector3:
-	var a := answer(f)
-	return Vector3(a[RIGHT], a[RIGHT + 1], a[RIGHT + 2])
 
 
 ## The phase playing at [param f], or an empty name outside the reload.
@@ -197,11 +152,6 @@ func props_at(f: float) -> Array:
 		var at: Vector3 = (placed[k] as Transform3D).origin if shown else Vector3.ZERO
 		out.append({"part": props[k].part, "index": k, "shown": shown, "at": at})
 	return out
-
-
-## True while the gun's own magazine is out of it.
-func own_magazine_out(f: float) -> bool:
-	return answer(f)[OWN_OUT] != 0.0
 
 
 func describe() -> Dictionary:
