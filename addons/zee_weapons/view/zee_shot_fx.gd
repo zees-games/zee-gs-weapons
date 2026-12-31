@@ -47,7 +47,7 @@ const BODY_GROUP := &"zee_body"
 ## where what was hit must not be given away by the impact (a disguised player).
 const NOT_BODY_GROUP := &"zee_not_body"
 
-## What a presentation ray's collider is, for [method impact_kind].
+## What a presentation ray's collider was.
 const IMPACT_WORLD := &"world"
 const IMPACT_BODY := &"body"
 
@@ -251,31 +251,6 @@ func play_body_hit(at: Vector3, direction: Vector3 = Vector3.ZERO) -> void:
 	GSSimRigHooks.zee_body_hit(self, at, direction)
 
 
-## What a shot landing on [param collider] is drawn as: [constant IMPACT_BODY] for a character,
-## a ragdoll's bone or a node in [constant BODY_GROUP]; otherwise [constant IMPACT_WORLD].
-static func impact_kind(collider: Object) -> StringName:
-	var node := collider as Node
-	if node == null:
-		return IMPACT_WORLD
-	if node.is_in_group(NOT_BODY_GROUP):
-		return IMPACT_WORLD
-	if node is CharacterBody3D or node is PhysicalBone3D or node.is_in_group(BODY_GROUP):
-		return IMPACT_BODY
-	return IMPACT_WORLD
-
-
-## Whether a shot landing on [param collider] may leave a mark: only on what never moves. A mark
-## is placed in world space and would hang in the air where a crate or a door used to be.
-static func takes_marks(collider: Object) -> bool:
-	if collider == null:
-		return false
-	if collider is RigidBody3D or collider is CharacterBody3D or collider is AnimatableBody3D \
-			or collider is PhysicalBone3D:
-		return false
-	# By class name, not by type: a build without the CSG or GridMap module must still parse this.
-	return collider is StaticBody3D or collider.is_class("CSGShape3D") or collider.is_class("GridMap")
-
-
 ## The effects of a shot landing at [param at] on [param collider], facing [param normal]: what a
 ## presentation ray would draw. Public for a suite and for a game that traces its own shots.
 func play_impact(at: Vector3, normal: Vector3, collider: Object) -> void:
@@ -318,32 +293,6 @@ func _flash(muzzle: Transform3D, size: float, weapon_class: StringName = ZeeWeap
 	GSSimRigHooks.zee_flash(self, muzzle, size, weapon_class, id, first_person)
 
 
-## The dynamic muzzle light: short, shadowless, capped by [member max_flash_lights]. Null when off or at the cap.
-func _flash_light(muzzle: Transform3D, size: float, profile: Dictionary) -> OmniLight3D:
-	if flash_light_scale <= 0.0 or _lights_live() >= max_flash_lights:
-		return null
-	var light := _pool.light()
-	light.light_color = Color(1.0, 0.72, 0.38)
-	light.omni_range = 4.5 * size
-	light.light_energy = 2.2 * size * float(profile["light"]) / maxf(0.01, float(profile["size"])) \
-		* flash_light_scale
-	light.shadow_enabled = false
-	light.global_position = muzzle.origin - (-muzzle.basis.z.normalized()) * 0.05
-	return light
-
-
-## Pack flashes draw no light of their own: ours is the one that is capped and cvar-controlled.
-func _pack_flash_light(muzzle: Transform3D, size: float, weapon_class: StringName, flash: Node3D) -> void:
-	for child in flash.get_children():
-		if child.get("light_enable") == true:
-			child.set("light_enable", false)
-	var profile: Dictionary = FLASH.get(weapon_class, FLASH[ZeeWeaponSound.RIFLE])
-	var light := _flash_light(muzzle, size * float(profile["size"]) * flash_scale, profile)
-	if light != null:
-		_add(light, {"kind": &"flashlight", "life": 0.05, "light": light,
-			"energy": light.light_energy, "has_light": true})
-
-
 ## Weapon class to the gs-fx category `GSMuzzleFlash.size_for` sizes by.
 const CLASS_CATEGORY := {
 	ZeeWeaponSound.LIGHT: "pistol", ZeeWeaponSound.MAGNUM: "magnum", ZeeWeaponSound.SMG: "smg",
@@ -351,27 +300,6 @@ const CLASS_CATEGORY := {
 	ZeeWeaponSound.SHOTGUN: "shotgun", ZeeWeaponSound.MINIGUN: "lmg", ZeeWeaponSound.LAUNCHER: "shotgun",
 	ZeeWeaponSound.CHARGE: "rifle",
 }
-
-## One pooled flash per size and view, moved to the muzzle for each shot. False only when gs-fx is not linked; size none, quality off and a headless server draw nothing and count as handled.
-func _pack_flash(muzzle: Transform3D, size: float, weapon_class: StringName, id: StringName, first_person: bool) -> bool:
-	if not ResourceLoader.exists(GSWeaponMuzzle.SCRIPT_PATH):
-		return false
-	var def: GSWeaponDef = catalogue.get_def(id) if catalogue != null and catalogue.has(id) else null
-	var category: String = CLASS_CATEGORY.get(weapon_class, "rifle")
-	var key := "%s/%s/%s" % [category, GSWeaponMuzzle.flash_name(def), first_person]
-	if not _pack_flashes.has(key) or (_pack_flashes[key] != null and not is_instance_valid(_pack_flashes[key])):
-		var made := GSWeaponMuzzle.attach(self, category, def, first_person, weapon_class == ZeeWeaponSound.SUPPRESSED)
-		if made != null:
-			made.top_level = true
-		_pack_flashes[key] = made
-	var flash: Node3D = _pack_flashes[key]
-	if flash == null:
-		return true
-	flash.global_transform = muzzle
-	flash.scale = Vector3.ONE * (first_person_flash_scale if first_person else 1.0)
-	GSWeaponMuzzle.fire(flash)
-	_pack_flash_light(muzzle, size, weapon_class, flash)
-	return true
 
 
 func _impact(at: Vector3, normal: Vector3, kind: StringName, mark: bool) -> void:
@@ -384,23 +312,6 @@ func _impact(at: Vector3, normal: Vector3, kind: StringName, mark: bool) -> void
 ## the group on the wall.
 func _mark(at: Vector3, facing: Vector3) -> void:
 	GSSimRigHooks.zee_mark(self, at, facing)
-
-
-func _add(node: Node3D, fx: Dictionary) -> void:
-	fx["node"] = node
-	if not _pick_native_fx():
-		_pool.retire_fx(fx, pool_effects, pool_max_idle)
-		return
-	if _live.size() >= MAX_LIVE:
-		_tell_native_fx(&"pop_front")
-		_pool.retire_fx(_live.pop_front(), pool_effects, pool_max_idle)
-
-	_live.append(fx)
-	_push_native_fx(node, fx)
-
-
-func _mesh(mesh: Mesh, material: Material) -> MeshInstance3D:
-	return _pool.mesh(mesh, material)
 
 
 func _collect_bodies(node: Node, depth: int) -> void:

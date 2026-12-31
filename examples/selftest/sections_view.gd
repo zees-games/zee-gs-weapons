@@ -570,15 +570,6 @@ func _effects_impacts(fx: ZeeShotFx) -> void:
 	var crate := RigidBody3D.new()
 	var disguised := CharacterBody3D.new()
 	disguised.add_to_group(ZeeShotFx.NOT_BODY_GROUP)
-	_check("a character is a body, a wall and a crate are the world, a disguised character is not a body",
-		ZeeShotFx.impact_kind(somebody) == ZeeShotFx.IMPACT_BODY
-		and ZeeShotFx.impact_kind(wall) == ZeeShotFx.IMPACT_WORLD
-		and ZeeShotFx.impact_kind(crate) == ZeeShotFx.IMPACT_WORLD
-		and ZeeShotFx.impact_kind(disguised) == ZeeShotFx.IMPACT_WORLD)
-	_check("only what never moves takes a mark",
-		ZeeShotFx.takes_marks(wall) and not ZeeShotFx.takes_marks(crate)
-		and not ZeeShotFx.takes_marks(somebody) and not ZeeShotFx.takes_marks(null))
-
 	var warmed := ZeeShotFx.warm()
 	var warmed_again := ZeeShotFx.warm()
 	var shared := warmed.size() >= 15
@@ -597,6 +588,13 @@ func _effects_impacts(fx: ZeeShotFx) -> void:
 		fx.play_impact(Vector3(2.0, 1.0, -5.0), Vector3.BACK, somebody)
 	_check("a shot on a body bursts red and leaves no mark",
 		fx != null and fx.count_of(&"hit") == 1 and fx.mark_count() == marks_before + 1)
+
+	if fx != null:
+		fx.play_impact(Vector3(-2.0, 1.0, -5.0), Vector3.BACK, crate)
+		fx.play_impact(Vector3(-3.0, 1.0, -5.0), Vector3.BACK, disguised)
+	_check("a crate and a disguised character spark like the world, and only what never moves takes a mark",
+		fx != null and fx.count_of(&"hit") == 1 and fx.count_of(&"spark") == sparks_before + 3
+		and fx.mark_count() == marks_before + 1)
 
 	if fx != null:
 		fx.play_body_hit(Vector3(2.05, 1.0, -5.0), Vector3.FORWARD)

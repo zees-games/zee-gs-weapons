@@ -93,22 +93,6 @@ static func _mark_mat() -> StandardMaterial3D:
 	return GSSimRigHooks.zee_shot_asset("_mark_material")
 
 
-## Lays a unit box along [param along], centred on [param centre], [param span] long.
-static func _place_along(
-	node: Node3D, centre: Vector3, along: Vector3, span: float, width: float
-) -> void:
-	var z := along.normalized()
-	if not z.is_finite() or z.is_zero_approx():
-		return
-
-	var up := Vector3.UP if absf(z.dot(Vector3.UP)) < 0.98 else Vector3.RIGHT
-	var x := up.cross(z).normalized()
-	var y := z.cross(x).normalized()
-	node.global_transform = Transform3D(
-		Basis(x * width, y * width, z * maxf(0.001, span)), centre
-	)
-
-
 ## Builds every shared mesh, texture and material now and returns them for a draw under the load
 ## gate (GSLoadGate.warm_up), so the first shot compiles nothing.
 static func warm() -> Array:
