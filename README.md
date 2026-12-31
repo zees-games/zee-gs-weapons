@@ -60,7 +60,7 @@ Every blaster can also bash with the alt-fire button. Weapons differ in how they
 
 ## Download / Getting started
 
-This is a content pack for a GameSpice game, not a standalone download. Install [Godot 4.7](https://godotengine.org/download), then let [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) clone the game and link this pack into it:
+This is a content pack for a GameSpice game, not a standalone download. Install [Godot 4.7+](https://godotengine.org/download), then let [gs-bootstrap](https://github.com/gamespice-platform/bootstrap) clone the game and link this pack into it:
 
 ```bash
 git clone https://github.com/gamespice-platform/bootstrap.git
@@ -163,7 +163,7 @@ Pass static methods as above, not lambdas: a lambda kept by zee outlives its scr
 
 ## Requirements
 
-Godot 4.7, plus [gs-core](https://github.com/gamespice-platform/core), [gs-combat](https://github.com/gamespice-platform/combat) and [gs-weapon](https://github.com/gamespice-platform/weapon). gs-net, gs-player and gs-player-controller are used if present; `ZeeHeldFigure` (somebody else's person holding the weapon) extends gs-player-char's `GSPlayerFigure`, so a game that uses it needs gs-player-char API 53. It runs on desktop, mobile and the browser from one build.
+Godot 4.7+, plus [gs-core](https://github.com/gamespice-platform/core), [gs-combat](https://github.com/gamespice-platform/combat) and [gs-weapon](https://github.com/gamespice-platform/weapon). gs-net, gs-player and gs-player-controller are used if present; `ZeeHeldFigure` (somebody else's person holding the weapon) extends gs-player-char's `GSPlayerFigure`, so a game that uses it needs gs-player-char API 53. It runs on desktop, mobile and the browser from one build.
 
 ## Running it
 
