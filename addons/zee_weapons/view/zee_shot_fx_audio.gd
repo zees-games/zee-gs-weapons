@@ -163,31 +163,6 @@ func prewarm_voices(count: int = -1) -> void:
 
 
 func _play(stream: AudioStream, at: Vector3, extra_db: float) -> void:
-	if not sounds or stream == null:
-		return
+	GSSimRigHooks.zee_voice(self, stream, at, extra_db)
 
-	var voice: AudioStreamPlayer3D = null
 
-	# A finished voice is reused before a new one is made; with every voice busy the
-	# oldest is cut off, which is what a gun firing faster than its report can ring out
-	# actually sounds like.
-	for candidate in _voices:
-		if is_instance_valid(candidate) and not candidate.playing:
-			voice = candidate
-			break
-
-	if voice == null and _voices.size() < MAX_VOICES:
-		voice = _make_voice()
-
-	if voice == null:
-		voice = _voices.pop_front()
-		_voices.append(voice)
-
-	heard.emit(stream)
-	voice.bus = bus
-	voice.stream = stream
-	voice.volume_db = volume_db + extra_db
-	# A rifle that sounds identical every shot is a metronome. Presentation, so randf.
-	voice.pitch_scale = randf_range(0.94, 1.06)
-	voice.global_position = at
-	voice.play()

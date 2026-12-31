@@ -175,39 +175,7 @@ func exclude_carrier(carrier: Node) -> void:
 ## [param muzzle] is where the effect leaves from — the view model's muzzle in first
 ## person — and [param id] is the weapon, for its sound.
 func play_use(outcome: GSWeaponOutcome, muzzle: Transform3D, id: StringName) -> void:
-	if outcome == null or not outcome.used or not is_inside_tree():
-		return
-
-	var kind := outcome.kind
-	_report(id, kind, muzzle.origin)
-
-	if not visuals:
-		return
-
-	match kind:
-		GSWeaponOutcome.KIND_SWING, GSWeaponOutcome.KIND_THROW:
-			return
-		GSWeaponOutcome.KIND_SPAWN:
-			_flash(muzzle, 1.4, ZeeWeaponSound.LAUNCHER, id, true)
-			return
-
-	var beam := kind == GSWeaponOutcome.KIND_BEAM
-	if not beam:
-		_flash(muzzle, 1.0, ZeeWeaponSound.class_for(id, kind), id, true)
-
-	var rail := rail_charge >= CHARGE_READY \
-		and ZeeWeaponSound.class_for(id, kind) == ZeeWeaponSound.CHARGE
-	var drawn := 0
-	for shot: GSShot in outcome.shots:
-		var directions: Array[Vector3] = shot.pellets
-		if directions.is_empty():
-			directions = [shot.direction]
-
-		for direction in directions:
-			if drawn >= MAX_TRACERS_PER_USE:
-				break
-			drawn += 1
-			_trace(muzzle.origin, shot.origin, direction, shot.max_range, beam, rail)
+	GSSimRigHooks.zee_shot(self, outcome, muzzle, id)
 
 
 ## A use somebody else made, known only by its kind: a watcher's view, from the world
@@ -215,28 +183,7 @@ func play_use(outcome: GSWeaponOutcome, muzzle: Transform3D, id: StringName) -> 
 func play_remote(
 	kind: int, muzzle: Transform3D, direction: Vector3, id: StringName, charge: float = 0.0
 ) -> void:
-	if not is_inside_tree():
-		return
-
-	_report(id, ZeeWeaponNet.kind_name(kind), muzzle.origin)
-
-	if not visuals:
-		return
-
-	match kind:
-		ZeeWeaponNet.KIND_SWING, ZeeWeaponNet.KIND_THROW, ZeeWeaponNet.KIND_NONE:
-			return
-		ZeeWeaponNet.KIND_SPAWN:
-			_flash(muzzle, 1.4, ZeeWeaponSound.LAUNCHER, id, false)
-			return
-
-	var beam := kind == ZeeWeaponNet.KIND_BEAM
-	if not beam:
-		_flash(muzzle, REMOTE_FLASH_SIZE, ZeeWeaponSound.class_for(id, ZeeWeaponNet.kind_name(kind)), id, false)
-
-	var rail := charge >= CHARGE_READY \
-		and ZeeWeaponSound.class_for(id, ZeeWeaponNet.kind_name(kind)) == ZeeWeaponSound.CHARGE
-	_trace(muzzle.origin, muzzle.origin, direction, miss_distance, beam, rail)
+	GSSimRigHooks.zee_seen(self, kind, muzzle, direction, id, charge)
 
 
 ## How many effects are alive. For a suite, and for [method describe].
@@ -289,45 +236,7 @@ func shell_count() -> int:
 ## machine that, on the web, has no threads to spend on it. The pool is [member max_shells]
 ## nodes made on first use and reused oldest first, so a held minigun cannot grow the scene.
 func play_eject(port: Transform3D, id: StringName, speed_scale: float = 1.0) -> void:
-	if not visuals or not eject_shells or max_shells <= 0 or not is_inside_tree():
-		return
-
-	var profile: Dictionary = FLASH.get(ZeeWeaponSound.class_for(id, GSWeaponOutcome.KIND_SHOT), {})
-	if not profile.has("case") or not port.origin.is_finite():
-		return
-
-	_schedule_casing(port.origin, float(profile.get("delay", 0.0)))
-
-	var hull: bool = profile.get("hull", false)
-	var length: float = float(profile["case"]) * shell_scale
-	var width: float = length * (0.42 if hull else 0.3)
-
-	var node: MeshInstance3D = null
-	if not _shell_pool.is_empty():
-		node = _shell_pool.pop_back()
-	elif _shells.size() < max_shells:
-		node = _mesh(_shell_mesh_unit(), _brass_mat())
-	else:
-		# Out of pool: the oldest case is the one nobody is looking at.
-		node = _pop_oldest_shell()
-	if node == null or not is_instance_valid(node):
-		return
-
-	node.material_override = _hull_mat() if hull else _brass_mat()
-	node.visible = false
-	node.scale = Vector3(width, length, width)
-	var out := port.basis.x.normalized()
-	var up := port.basis.y.normalized()
-	var back := port.basis.z.normalized()
-	var speed := randf_range(1.0, 1.5) * speed_scale
-	_add_shell({
-		"node": node,
-		"pos": port.origin,
-		"vel": (out * 1.0 + up * randf_range(0.5, 0.9) + back * randf_range(0.0, 0.35)) * speed,
-		"spin": Vector3(randf_range(-18.0, 18.0), randf_range(-18.0, 18.0), randf_range(-18.0, 18.0)),
-		"delay": float(profile.get("delay", 0.0)),
-		"basis": port.basis.orthonormalized(),
-	})
+	GSSimRigHooks.zee_eject(self, port, id, speed_scale)
 
 
 ## A body the server says this machine's shot hit, at [param at], the shot travelling along
@@ -389,18 +298,7 @@ func _process(delta: float) -> void:
 ## Moves every effect on by [param delta] seconds. [method _process] calls it; a capture that
 ## steps time by hand (the range's contact sheet) calls it instead.
 func advance(delta: float) -> void:
-	if _layers != null:
-		var camera := get_viewport().get_camera_3d() if get_viewport() != null else null
-		if camera != null:
-			_layers.probe(delta, camera.global_position, get_world_3d().direct_space_state)
-	if not _marks.is_empty():
-		_advance_marks(delta)
-
-	if not _shells.is_empty():
-		_fly_shells_native(delta, shell_life)
-
-	if not _live.is_empty():
-		_draw_live_native(delta)
+	GSSimRigHooks.zee_effects(self, delta)
 
 
 # --- Building effects -------------------------------------------------------
