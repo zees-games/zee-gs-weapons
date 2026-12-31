@@ -273,43 +273,7 @@ func attach_to(character: Object) -> bool:
 
 ## Draws [param art]'s weapon at the hand, replacing whatever was there.
 func equip(art: ZeeWeaponArt) -> GSResult:
-	_build()
-	_reset_slot()
-	_clear_models()
-
-	_art = art
-
-	if art == null:
-		_id = &""
-		return GSResult.fail(GSError.CODE_INVALID, "No art to equip.")
-
-	_id = art.id
-	_holder.transform = _rest()
-	_support_local = Vector3.INF
-
-	if not art.has_model():
-		return GSResult.success(null)
-
-	_weapon = art_provider.instantiate(art.model_path)
-
-	if _weapon == null:
-		LateModel.again(self, art)
-		return GSResult.fail(
-			GSError.CODE_IO, "No model for %s." % String(art.id), art.model_path
-		)
-
-	_weapon.name = "Weapon"
-	Dress.ensure_sockets(_weapon, art)
-	_holder.add_child(_weapon)
-
-	# Attachments come across, magazines do not: a watcher cannot see a magazine fall
-	# out at range, and thirty players each carrying one extra mesh they cannot see is
-	# thirty meshes being culled every frame for nothing.
-	_attachments.append_array(Dress.art_parts(art, _holder))
-
-	_apply_shadows()
-	_support_local = _support_point_for(art)
-	return GSResult.success(null)
+	return ClassDB.class_call_static(&"GSSimRigHooks", &"zee_world_equip", self, art)
 
 
 ## Draws [param fitting]'s attachments on the weapon in hand, and moves the muzzle to the suppressor's end.
