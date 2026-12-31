@@ -37,6 +37,14 @@ class WarmGate:
 		items.append_array(more)
 
 
+## Gives [param warm] its gate the way gs-sim's `begin` does.
+func _attach(warm: ZeeWeaponViewWarm, gate: Object) -> void:
+	warm._gate = gate
+	warm._gate_warms = gate.has_method(&"warm_up")
+	if ResourceLoader.exists(ZeeWeaponViewWarm.PROGRESS_SCRIPT):
+		warm._progress = load(ZeeWeaponViewWarm.PROGRESS_SCRIPT)
+
+
 ## ZeeWeaponViewWarm picks each distinct model once and never starts where it would draw nothing.
 func run() -> void:
 	var ids: Array = []
@@ -63,8 +71,8 @@ func run() -> void:
 	var gate := WarmGate.new()
 	var built := ZeeWeaponViewWarm.new()
 	built._spare = spare
-	built._attach(gate)
-	built._build(arts[0])
+	_attach(built, gate)
+	GSSimZeeWarm.build_view(built, arts[0])
 	var materials := 0
 	for item: Variant in gate.items:
 		if item is Material:
@@ -73,12 +81,12 @@ func run() -> void:
 		materials > 0 and built.handed == gate.items.size() and spare.equipped() == &"")
 	var plain := ZeeWeaponViewWarm.new()
 	plain._spare = spare
-	plain._attach(RefCounted.new())
-	plain._build(arts[0])
+	_attach(plain, RefCounted.new())
+	GSSimZeeWarm.build_view(plain, arts[0])
 	suite._check("and a gate without warm_up is handed nothing", plain.handed == 0)
 	built._arts = arts
 	built._next = 1
-	built._report()
+	GSSimZeeWarm.report(built)
 	var progress: Script = built._progress
 	var reported := progress == null or (int(progress.call(&"done", ZeeWeaponViewWarm.PROGRESS_STAGE)) == 1
 		and int(progress.call(&"total", ZeeWeaponViewWarm.PROGRESS_STAGE)) == arts.size())
@@ -124,30 +132,30 @@ func _split(ids: Array) -> void:
 	var gate := HoldGate.new()
 	var warm := ZeeWeaponViewWarm.new()
 	suite.add_child(warm)
-	warm._attach(gate)
+	_attach(warm, gate)
 	warm._holding = true
 	warm._arts = held
 	warm._later = later
-	warm._to_play()
+	GSSimZeeWarm.to_play(warm)
 	suite._check("once the held views are built the gate is let go and the rest wait for play",
 		gate.released.has(ZeeWeaponViewWarm.HOLD) and not warm._holding and warm._arts == later
 		and warm._wait_frames == ZeeWeaponViewWarm.play_delay_frames)
 	warm._wait_frames = 0
-	warm._play_tick()
+	ZeeWeaponViewWarm._native_warm.play(warm)
 	suite._check("a closed gate pauses the builds in play", warm._next == 0 and warm._wait_frames == ZeeWeaponViewWarm.play_delay_frames)
 	gate.open = true
 	warm._wait_frames = 0
 	var one: Array[ZeeWeaponArt] = [later[0]]
 	warm._arts = one
-	warm._on_live_equipped(later[0].id, null)
-	warm._play_tick()
+	ZeeWeaponViewWarm._native_warm.equipped(later[0].id, null, warm)
+	ZeeWeaponViewWarm._native_warm.play(warm)
 	suite._check("a weapon the player equipped first is not built again (promoted %d, built %d)" % [warm.promoted, warm.later_built],
 		warm.promoted == 1 and warm.later_built == 0 and warm.is_queued_for_deletion())
 	var reader := ZeeWeaponViewWarm.new()
 	suite.add_child(reader)
-	reader._attach(gate)
+	_attach(reader, gate)
 	reader._arts = one
-	reader._play_tick()
+	ZeeWeaponViewWarm._native_warm.play(reader)
 	suite._check("with play_build off a view left for play is only read into the model cache (cached %d, built %d)" % [reader.later_cached, reader.later_built],
 		not ZeeWeaponViewWarm.play_build and reader.later_cached >= 1 and reader.later_built == 0
 		and ZeeModelCache._scenes.has(later[0].model_path))
