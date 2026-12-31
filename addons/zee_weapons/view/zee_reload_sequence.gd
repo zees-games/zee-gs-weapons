@@ -58,58 +58,13 @@ var _native: RefCounted = null
 
 ## The style a row names, else the one its art implies; "generic" only for an art with nothing to say.
 static func style_of(art: ZeeWeaponArt) -> StringName:
-	var named := StringName(str(art.reload.get("style", ""))) if art != null else &""
-	if named in STYLES:
-		return named
-	if art == null or art.pose in [&"melee", &"thrown", &"fists"]:
-		return &"generic"
-	if art.magazine_part == &"cell":
-		return &"cell"
-	if art.magazine_part == &"ammo_box":
-		return &"belt"
-	if art.reload_keys == ZeeWeaponPose.RELOAD_KEYS_REVOLVER:
-		return &"revolver"
-	if art.magazine_loose and art.bolt_pull.length_squared() > 0.000001:
-		return &"bolt"
-	if art.magazine_loose and art.reload_keys == ZeeWeaponPose.RELOAD_KEYS_BREAK:
-		return &"launcher"
-	if art.magazine_loose:
-		return &"tube"
-	return &"pistol" if art.pose == &"pistol" else &"magazine"
+	return GSSimRigHooks.reload_style(art, true)
 
 
 ## Where the hands go, from the grip and fore-end (30% and 62% along the gun, under the bore), in Aim space;
 ## [param overrides] are model-space points through [param to_aim].
 static func anchors_for(grip: Vector3, fore: Vector3, muzzle: Vector3, well: Variant, overrides: Dictionary, to_aim: Transform3D) -> Dictionary:
-	var axis := fore - grip
-	var dir := axis.normalized() if axis.length() > 0.001 else Vector3.FORWARD
-	var length := maxf(axis.length() / 0.32, 0.1)
-	var up := (Vector3.UP - dir * dir.dot(Vector3.UP)).normalized()
-	var right := dir.cross(up).normalized()
-	var rear := grip - dir * 0.30 * length
-	var rise := 0.07 * length
-	var at := func(a: float) -> Vector3: return rear + dir * a * length
-	var out := {
-		&"grip": grip, &"fore": fore, &"muzzle": muzzle,
-		&"well": well if well is Vector3 else (at.call(0.40) as Vector3) - up * 0.01 * length,
-		&"port": (at.call(0.42) as Vector3) + up * rise + right * 0.025 * length,
-		&"bolt": (at.call(0.34) as Vector3) + up * rise + right * 0.07 * length,
-		&"cover": (at.call(0.40) as Vector3) + up * (rise + 0.045 * length),
-		&"cylinder": (at.call(0.42) as Vector3) + up * rise * 0.7 - right * 0.03 * length,
-		&"breech": (at.call(0.40) as Vector3) + up * rise,
-		&"under": (at.call(0.50) as Vector3) - up * 0.01 * length,
-		&"length": length, &"right": right, &"up": up, &"dir": dir,
-	}
-	out[&"below"] = (out[&"well"] as Vector3) + Vector3(0.0, -0.22, 0.08)
-	out[&"pouch"] = fore + Vector3(-0.12, -0.34, 0.14)
-	out[&"near"] = (out[&"well"] as Vector3) + Vector3(-0.07, -0.13, 0.07)
-	for key: Variant in overrides:
-		var v: Variant = overrides[key]
-		if v is Array and (v as Array).size() == 3:
-			out[StringName(str(key))] = to_aim * Vector3(float(v[0]), float(v[1]), float(v[2]))
-		elif v is Vector3:
-			out[StringName(str(key))] = to_aim * (v as Vector3)
-	return out
+	return GSSimRigHooks.reload_anchors(grip, fore, muzzle, well, overrides, to_aim, true)
 
 
 ## Builds the sequence for [param art] with [param left] of [param magazine] rounds in it. [param start_share] is the part

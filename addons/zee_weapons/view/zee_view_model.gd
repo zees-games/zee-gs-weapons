@@ -347,27 +347,7 @@ var _props: ReloadProps = null
 ## A reload began with [param left] of [param magazine] rounds in: plays the weapon's own phases, sized to what is there.
 ## [param start_share] is the part before the first round of a reload by the round. Off under `cl_vm_reload_detail` 0.
 func on_reload_begin(left: int, magazine: int, start_share: float = 0.0) -> void:
-	_end_sequence()
-	if _art == null or _weapon == null or _holder == null or feel_rules.reload_detail <= 0.0:
-		return
-	if ReloadSequence.style_of(_art) == &"generic":
-		return
-	var to_aim := _holder.transform
-	var well: Variant = _well if _has_well and _art.reload.is_empty() else null
-	var anchors := ReloadSequence.anchors_for(_grip_at, _fore_at, to_aim * (_weapon.transform * _muzzle), well, _art.reload.get("anchors", {}), to_aim)
-	var seq := ReloadSequence.new()
-	seq.compose(_art, anchors, magazine, left, start_share)
-	if seq.phases.is_empty():
-		return
-	_seq = seq
-	_seq_ran = false
-	_pose.tunables.reload_keys = seq.gun_keys
-	var props := ReloadProps.new()
-	props.name = "ReloadProps"
-	props.on_top = _set_on_top
-	props.seq = seq
-	_holder.add_child(props)
-	_props = props
+	GSSimRigHooks.reload_begin(self, left, magazine, start_share, 0.0, true)
 
 
 ## The sequence playing now, or null.
