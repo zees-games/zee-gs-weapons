@@ -10,7 +10,6 @@ const ViewModelMaterials := preload("../view/zee_view_model_materials.gd")
 const HandReach := preload("../view/zee_hand_reach.gd")
 const AttachmentDress := preload("../view/zee_attachment_dress.gd")
 const SightFit := preload("../view/zee_sight_fit.gd")
-const GloveMesh := preload("../view/zee_glove_mesh.gd")
 const OwnSight := preload("../view/zee_own_sight.gd")
 const SightCut := preload("../view/zee_sight_cut.gd")
 const WallSlam := preload("../view/zee_wall_slam.gd")
@@ -20,7 +19,6 @@ static func release() -> void:
 	ZeeModelCache.clear()
 	ZeeWeaponSound.clear_cache()
 	ZeeWeaponArtTable._table = {}
-	ZeeRiggedArm._noise_cache.clear()
 	ZeeViewModel._parts_warmed = false
 	WallSlam.release_statics()
 	ShotFxMaterials._tracer_material = null
@@ -44,6 +42,5 @@ static func release() -> void:
 	AttachmentDress._reach_cache.clear()
 	SightFit._parts.clear()
 	SightFit._measured.clear()
-	GloveMesh._glove_cache = null
 	OwnSight._cache.clear()
 	SightCut._cache.clear()
