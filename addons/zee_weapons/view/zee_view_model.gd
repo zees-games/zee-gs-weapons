@@ -355,20 +355,6 @@ func _add_part(path: String, at: Transform3D) -> Node3D:
 	return GSSimRigHooks.hand_load(self, path, at, true)
 
 
-## Measures the muzzle, honouring an override on the art.
-func _measure_muzzle(art: ZeeWeaponArt) -> Vector3:
-	if art.muzzle_socket.is_finite():
-		return art.muzzle_socket
-
-	var distance := art.muzzle_distance
-
-	if distance <= 0.0:
-		distance = art_provider.muzzle_distance(art.model_path, art.model_forward)
-
-	distance = maxf(distance, float(_dressed.get("reach", 0.0)))
-	return art.model_forward.normalized() * distance + art.muzzle_offset
-
-
 ## Builds [param art]'s view of the weapon once and drops it again, so the model is loaded,
 ## its materials made and its hand spans measured before the weapon is first drawn in play.
 ## Call it on a spare view model under a loading cover, one weapon a frame.
@@ -397,21 +383,3 @@ func _prewarm(art: ZeeWeaponArt, collect: bool) -> Array:
 				var _p := GSRenderWarmup.collect(node, out)
 			node.free()
 	return out
-
-
-func _clear_models() -> void:
-	for node in [_weapon, _magazine, _sight]:
-		if node != null:
-			node.queue_free()
-	_sight = null
-	_sight_line = {}
-	_dressed = {}
-	_fitting = null
-
-	for node in _attachments:
-		node.queue_free()
-
-	_weapon = null
-	_belt = null
-	_magazine = null
-	_attachments.clear()

@@ -36,32 +36,3 @@ static func clear(state: Dictionary) -> void:
 	for node: Node3D in state.get("hidden", []):
 		if is_instance_valid(node):
 			node.visible = true
-
-
-## The bounds of [param node]'s meshes in [param space]'s local space, walking the parents' own transforms (no tree needed).
-static func _bounds(node: Node, space: Node3D) -> AABB:
-	var box := AABB()
-	var first := true
-	var meshes: Array[Node] = node.find_children("*", "MeshInstance3D", true, false)
-	if node is MeshInstance3D:
-		meshes.append(node)
-	for mesh: MeshInstance3D in meshes:
-		var to_space := Transform3D.IDENTITY
-		var up: Node = mesh
-		while up != null and up != space:
-			if up is Node3D:
-				to_space = (up as Node3D).transform * to_space
-			up = up.get_parent()
-		var local := mesh.get_aabb()
-		for i in 8:
-			var p := to_space * local.get_endpoint(i)
-			box = AABB(p, Vector3.ZERO) if first else box.expand(p)
-			first = false
-	return box
-
-
-static func _far_end(box: AABB, f: Vector3) -> float:
-	var t := -INF
-	for i in 8:
-		t = maxf(t, box.get_endpoint(i).dot(f))
-	return t

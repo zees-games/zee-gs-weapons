@@ -77,25 +77,9 @@ static func _dot(line: Dictionary, forward: Vector3, radius: float) -> Node3D:
 	return GSSimRigHooks.sight_dot(line, forward, radius)
 
 
-## Cuts the see-through hole of [method cone_for] out of [param roots]; a red-dot sight returns its dot, lens and rim to add under the holder, else null.
+## Cuts the see-through sight hole out of [param roots]; a red-dot sight returns its dot, lens and rim to add under the holder, else null.
 static func cut(art: ZeeWeaponArt, rules: ZeeAdsRules, roots: Array, holder: Node3D, aim: Transform3D, line: Dictionary) -> Node3D:
 	return GSSimRigHooks.sight_aperture(art, rules, roots, holder, aim, line, true)
-
-
-## The hole along the aim hold [param aim] in the holder's space (zee_sight_cut.gd's cone plus `red`): `sight_cut` degrees stopping
-## short of the front post ([param line]'s, else the first thing on the axis in the gun's front part); a red dot's wider window runs through.
-static func cone_for(art: ZeeWeaponArt, rules: ZeeAdsRules, roots: Array, holder: Node3D, aim: Transform3D, line: Dictionary) -> Dictionary:
-	if art == null or not art.aim_enabled or art.aim_scoped or roots.is_empty() or roots[0] == null:
-		return {}
-	var red := _red(art, rules)
-	var is_red := art.sight_red_dot or bool(red.on)
-	var degrees: float = float(red.window) if is_red else (rules.sight_cut_for(art.id) if rules != null else float(ZeeAdsRules.SPECS["sight_cut"]["default"]))
-	var cone := Cut.cone(aim, degrees, line.front if line.get("post", false) and not is_red else null)
-	if not is_red:
-		cone = Cut.short_of_front(cone, roots[0], holder)
-	if not cone.is_empty():
-		cone.red = is_red
-	return cone
 
 
 static func _red(art: ZeeWeaponArt, rules: ZeeAdsRules) -> Dictionary:
@@ -117,18 +101,6 @@ static func _part(part: String) -> Resource:
 
 static func _glow(color: Color) -> StandardMaterial3D:
 	return GSSimRigHooks.red_glow(color, true)
-
-
-static func _flat(color: Color, see_through: bool) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.3
-	material.disable_receive_shadows = true
-	if see_through:
-		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		material.cull_mode = BaseMaterial3D.CULL_DISABLED
-		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	return material
 
 
 ## The red-dot root [param sight] is or holds, else null. By its meta, not its name: added beside the last gun's

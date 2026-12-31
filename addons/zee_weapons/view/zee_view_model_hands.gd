@@ -45,12 +45,6 @@ var _hands_frame: Node3D = null
 ## otherwise put a life-size hand over the whole view.
 @export var hands_min_distance: float = 0.0
 
-## Every frame, the arms onto the hands: the hands follow the gun while the built arms' shoulders stay
-## put in the view, so neither a wall's pull-back nor a reload swings them up into view or past the near plane.
-func _place_hands() -> void:
-	if _hand_places != null:
-		_hand_places.place(self)  # perf-lint: allow dynamic_call optional native class, one call per frame
-
 
 ## Where the support hand is at reload fraction [param f]: on the fore-end, or, through a reload, to the well, down with
 ## the old magazine, back up with the next one and home; with the keys below, or a composed reload's own.

@@ -26,10 +26,6 @@ func reload_start_share(def: GSWeaponDef, space: int) -> float:
 	return float(def.reload_start_ticks) / float(maxi(whole, 1))
 
 
-func _listen_at() -> Vector3:
-	return (_player as Node3D).global_position if _player is Node3D else Vector3.ZERO
-
-
 ## How far the running reload is, 0 to 1; 0 with none.
 func _reload_fraction(tick: int) -> float:
 	return _picture.reload_fraction(self, tick) if _picture != null else 0.0  # perf-lint: allow dynamic_call optional native class, one call per frame
