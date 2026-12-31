@@ -324,12 +324,7 @@ func set_fitting(fitting: GSWeaponFitting) -> void:
 
 ## Follows a carrier's replicated [code]net_fitted[/code] [param code]; needs [member attachments] to decode it.
 func on_fitted(code: int) -> void:
-	if code == _fit_code or attachments == null or _id == &"":
-		return
-	_fit_code = code
-	var base := art_provider.def_of(_id)
-	if base != null and attachments.code_bits(base) <= GSWeaponNetSync.FITTED_BITS:
-		set_fitting(attachments.decode(base, code))
+	GSSimRigHooks.zee_fitted(self, code)
 
 
 func clear() -> void:
@@ -369,23 +364,13 @@ func muzzle_transform() -> Transform3D:
 
 ## A charged weapon's draw, 0 to 1, from the snapshot. Builds the ball on the first charge.
 func on_charge(fraction: float) -> void:
-	if fraction > 0.0 and _charge_fx == null and is_inside_tree() and effects:
-		_charge_fx = ChargeFx.new()
-		_charge_fx.name = "ChargeFx"
-		_charge_fx.follow = muzzle_transform
-		_charge_fx.with_light = false
-		add_child(_charge_fx)
-	if _charge_fx != null:
-		_charge_fx.set_charge(fraction)
-	_last_charge = fraction
+	GSSimRigHooks.zee_charge(self, fraction, true)
 
 
 ## Held states from the snapshot for non-gun weapons: [param guard] raised, [param draw] 0 to 1, [param swing_style] a
 ## pack-defined number (0 = none). Stored for a subclass or pack to pose from; zee's guns ignore them.
 func on_held(guard: bool, draw: float, swing_style: int) -> void:
-	held_guard = guard
-	held_draw = draw
-	held_swing_style = swing_style
+	GSSimRigHooks.zee_held(self, guard, draw, swing_style)
 
 
 ## The charge ball, or null. For a suite.
@@ -489,18 +474,12 @@ func muzzle_direction() -> Vector3:
 
 ## Whether the character is mid-switch. Hides the model while they are, if asked to.
 func on_switching(switching: bool) -> void:
-	if hide_while_switching:
-		visible = not switching
+	GSSimRigHooks.zee_switching(self, switching)
 
 
 ## Whether the character is reloading (the replicated flag): plays the watcher's reload while it is on.
 func on_reloading(reloading: bool) -> void:
-	if reloading != _reloading:
-		_reset_slot()
-	if reloading and not _reloading:
-		_reload_time = 0.0
-		_reload_period = _cycle_seconds()
-	_reloading = reloading
+	GSSimRigHooks.zee_reloading(self, reloading)
 
 
 ## How far into the watcher's reload, 0 to 1 per cycle; -1 when none is showing.
@@ -553,13 +532,7 @@ func on_awake_shown(shown: bool) -> void:
 ## Takes the gun back from the library and, unless [param again] is false, hands it over anew at the end of the frame.
 ## Everything that changes what the library was told goes through here.
 func _reset_slot(again := true) -> void:
-	_load_state()
-	if _slot >= 0:
-		_awake_by.call(&"close", _slot)  # perf-lint: allow dynamic_call optional native class, on a change
-	_slot = -1
-	if again and ticking and not _open_asked and is_inside_tree() and not Engine.is_editor_hint():
-		_open_asked = true
-		_load_slot.call_deferred()
+	GSSimRigHooks.zee_reset(self, again)
 
 
 func _load_slot() -> void:

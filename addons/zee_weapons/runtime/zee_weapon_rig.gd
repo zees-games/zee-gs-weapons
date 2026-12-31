@@ -202,14 +202,12 @@ func simulate_tick(
 
 ## The sprint carry's rotation in degrees for art that sets none.
 func _sprint_rotation(art: ZeeWeaponArt) -> Vector3:
-	return ZeeWeaponArtTable.sprint_view(art.pose)[1]
+	return GSSimRigHooks.zee_sprint(art.pose)[1]
 
 
 ## The accuracy class's aim spread, hip spread and aim recoil for [param b], for the values it leaves at -1.
 func _class_preset(b: GSWeaponBallistics, def: GSWeaponDef) -> Vector3:
-	var klass := GSWeaponAccuracyClass.resolve(b.accuracy_class, def.tags, def.id)
-	return Vector3(GSWeaponAccuracyClass.preset(klass, "spread_aim"), GSWeaponAccuracyClass.preset(klass, "spread_hip"),
-		GSWeaponAccuracyClass.preset(klass, "recoil_aim"))
+	return GSSimRigHooks.class_preset(b, def)
 
 
 ## Sideways speed last given to [method drive_view]; the wall shot tilts with it, as the drawn gun does. A server sets it from `context.extra[&"strafe"]` instead.
@@ -282,50 +280,12 @@ func _update_presentation(tick: int) -> void:
 
 ## The weapon to show has changed (called by gs-sim, before the tick's numbers): both models take its art.
 func _weapon_shown(id: StringName, def: GSWeaponDef) -> void:
-	_shown = id
-	var art: ZeeWeaponArt = ZeeWeaponArtTable.table().get(id, null)
-	# A profile's `extra: art:` overrides the table's art, as a figure's held gun does.
-	if art != null and def != null and def.params.get("art") is Dictionary:
-		art = art.with_overrides(def.params["art"])
-
-	if def != null and ads_rules != null:
-		ads_rules.set_def_row(def.id, def.params.get("ads"))
-
-	if _view != null:
-		_view.equip(art)
-		_view.set_kick_params(def.params if def != null else {})
-
-	if _world != null:
-		_world.equip(art)
-
-	_shown_fit = ""
-	_shown_fit_known = false
-	equipped.emit(id)
-	if _fx != null and _fx_origin_known and id != &"":
-		_fx.play_equip(_listen_at(), def != null and ZeeWeaponIds.TAG_THROWN in def.tags, id)
+	GSSimRigHooks.zee_shown(self, id, def)
 
 
 ## Tells both models what is fitted to the weapon in hand, when that changes.
 func _show_fitting() -> void:
-	if _world != null:
-		_world.attachments = arsenal.attachments
-	# The slot's fitting is replaced, never edited, when it changes: the same slot and object means nothing to show.
-	var slot := arsenal.current_slot()
-	var held := arsenal.fitting_ref(slot)
-	if _shown_fit_known and slot == _shown_fit_slot and held == _shown_fit_ref:
-		return
-	_shown_fit_known = true
-	_shown_fit_slot = slot
-	_shown_fit_ref = held
-	var fitting := arsenal.fitting_at(slot)
-	var key := fitting.key()
-	if key == _shown_fit:
-		return
-	_shown_fit = key
-	if _view != null:
-		_view.set_fitting(fitting)
-	if _world != null:
-		_world.set_fitting(fitting)
+	GSSimRigHooks.zee_fitting(self, arsenal)
 
 
 ## Drives the view model's sway and bob from the carrier's motion.

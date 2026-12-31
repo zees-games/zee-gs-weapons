@@ -434,27 +434,14 @@ func view_punch() -> Vector2:
 
 ## How far through a switch, 1 fully in hand and 0 fully out of frame.
 func on_deploy(fraction: float) -> void:
-	_pose.set_deploy(fraction)
+	GSSimRigHooks.zee_deploy(self, fraction)
 
 
 ## How far through a reload, 0 to 1; the magazine is animated from the same number.
 ## A reload that stops before its end (the arsenal ends a shell-by-shell reload when it likes, a shot cuts it) eases home
 ## over [member reload_release_seconds] from where it stopped; the sequence is kept until then, since the cut pose is its.
 func on_reload(fraction: float) -> void:
-	var was := _reload_fraction
-	_reload_fraction = clampf(fraction, 0.0, 1.0) if is_finite(fraction) else 0.0
-	if _reload_fraction > 0.0:
-		_release = 0.0
-		if _seq != null:
-			_seq_ran = true
-	elif was > 0.0 and was < 1.0 and reload_release_seconds > 0.0:
-		_release_at = was
-		_release = 1.0
-	elif _release <= 0.0 and _seq != null and _seq_ran:
-		_end_sequence()
-	_pose.set_reload(_reload_fraction)
-	_pose.set_reload_release(_release_at, _ease(_release))
-	_animate_magazine(_reload_fraction)
+	GSSimRigHooks.zee_reload(self, fraction)
 
 
 static var _parts_warmed := false
@@ -535,14 +522,7 @@ func _animate_sequence(f: float) -> void:
 
 ## A charged weapon's draw, 0 to 1.
 func on_charge(fraction: float) -> void:
-	_pose.set_charge(fraction)
-	if fraction > 0.0 and _charge_fx == null and _built:
-		_charge_fx = ChargeFx.new()
-		_charge_fx.name = "ChargeFx"
-		_charge_fx.follow = muzzle_transform
-		add_child(_charge_fx)
-	if _charge_fx != null:
-		_charge_fx.set_charge(fraction)
+	GSSimRigHooks.zee_charge(self, fraction, false)
 
 
 ## The weapon fired this frame, for the charge ball to tell a shot from a fizzle.
