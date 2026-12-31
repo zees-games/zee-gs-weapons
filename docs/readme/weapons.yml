@@ -21,16 +21,16 @@ weapons:
     blurb: A shorter, lighter blade. The quickest swing and draw of anything here, traded for less damage per hit.
   hatchet:
     class: Melee
-    blurb: A slower chop that lands hard. Two hits finish most fights at close range. No picture yet, because the model currently renders with a missing (magenta) texture.
+    blurb: A slower chop that lands hard. Two hits finish most fights at close range. No picture yet, because the model currently renders magenta (a fault in its texture).
   mallet:
     class: Melee
-    blurb: The heaviest hit in the melee slot. Slow to draw and slow to swing, with a wide arc that is hard to dodge. No picture yet, because the model currently renders with a missing (magenta) texture.
+    blurb: The heaviest hit in the melee slot. Slow to draw and slow to swing, with a wide arc that is hard to dodge. No picture yet, because the model currently renders magenta (a fault in its texture).
   pickaxe:
     class: Melee
-    blurb: The longest reach of the melee weapons, with a narrow arc. It rewards a precise swing from just out of range. No picture yet, because the model currently renders with a missing (magenta) texture.
+    blurb: The longest reach of the melee weapons, with a narrow arc. It rewards a precise swing from just out of range. No picture yet, because the model currently renders magenta (a fault in its texture).
   spade:
     class: Melee
-    blurb: A wide, sweeping swing with good reach. Forgiving to aim when the target is moving. No picture yet, because the model currently renders with a missing (magenta) texture.
+    blurb: A wide, sweeping swing with good reach. Forgiving to aim when the target is moving. No picture yet, because the model currently renders magenta (a fault in its texture).
   pistol:
     class: Pistol
     blurb: The dependable sidearm. Accurate, quick to draw and fast to reload, with enough darts to finish what the main gun started.
@@ -84,10 +84,10 @@ weapons:
     blurb: A continuous beam that hurts more the longer you keep it on target. Short range, but nothing to reload.
   charge_rifle:
     class: Energy
-    blurb: Hold to charge and release for a hit that crosses the map. A quick tap fires at a third of the damage. No picture yet, because the model currently renders with a missing (magenta) texture.
+    blurb: Hold to charge and release for a hit that crosses the map. A quick tap fires at a third of the damage. No picture yet, because the scope on it currently renders magenta (a fault in its texture).
   frag:
     class: Grenade
-    blurb: A three-second fuse and the widest blast of the two grenades. Bounce it round a corner to flush people out.
+    blurb: A three-second fuse and the widest blast of the two grenades. Bounce it round a corner to flush people out. There is no inspect GIF, because the sleeve distorts while the arm turns.
   sticky:
     class: Grenade
-    blurb: Sticks to whatever it hits and goes off a little sooner than the frag, with a smaller, harder blast.
+    blurb: Sticks to whatever it hits and goes off a little sooner than the frag, with a smaller, harder blast. There is no inspect GIF, because the sleeve distorts while the arm turns.

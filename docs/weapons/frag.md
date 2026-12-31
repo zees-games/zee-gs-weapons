@@ -4,7 +4,7 @@
 
 <img src="../img/frag.webp" width="100%" alt="Frag Grenade, studio render">
 
-**Grenade** `frag`. A three-second fuse and the widest blast of the two grenades. Bounce it round a corner to flush people out.
+**Grenade** `frag`. A three-second fuse and the widest blast of the two grenades. Bounce it round a corner to flush people out. There is no inspect GIF, because the sleeve distorts while the arm turns.
 
 ### Specifications
 
@@ -29,9 +29,6 @@ First-person view.
 <table>
 <tr>
 <td align="center"><img src="../media/frag/attack.gif" width="100%" alt="Frag Grenade: attack"><br>Attack</td>
-<td align="center"><img src="../media/frag/inspect.gif" width="100%" alt="Frag Grenade: inspect"><br>Inspect</td>
-</tr>
-<tr>
 <td align="center"><img src="../media/frag/draw.gif" width="100%" alt="Frag Grenade: holster and draw"><br>Holster and draw</td>
 </tr>
 </table>

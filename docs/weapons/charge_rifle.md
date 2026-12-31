@@ -2,7 +2,7 @@
 
 ## Charge Rifle
 
-**Energy** `charge_rifle`. Hold to charge and release for a hit that crosses the map. A quick tap fires at a third of the damage. No picture yet, because the model currently renders with a missing (magenta) texture.
+**Energy** `charge_rifle`. Hold to charge and release for a hit that crosses the map. A quick tap fires at a third of the damage. No picture yet, because the scope on it currently renders magenta (a fault in its texture).
 
 ### Specifications
 

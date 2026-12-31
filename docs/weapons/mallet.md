@@ -2,7 +2,7 @@
 
 ## Mallet
 
-**Melee** `mallet`. The heaviest hit in the melee slot. Slow to draw and slow to swing, with a wide arc that is hard to dodge. No picture yet, because the model currently renders with a missing (magenta) texture.
+**Melee** `mallet`. The heaviest hit in the melee slot. Slow to draw and slow to swing, with a wide arc that is hard to dodge. No picture yet, because the model currently renders magenta (a fault in its texture).
 
 ### Specifications
 

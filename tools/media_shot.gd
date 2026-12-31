@@ -9,6 +9,9 @@ const SCENERY := "res://media_scenery"
 const FPS := 10
 ## Per weapon: [camera fov, view model offset in camera space]. Framing only; the pack's own poses are unchanged.
 const FRAMING := {
+	# The default lift brings the far end of the throwing arm into view; these keep it off screen.
+	"frag": [62.0, Vector3(0.14, 0.0, -0.25)],
+	"sticky": [62.0, Vector3(0.14, 0.0, -0.25)],
 }
 const DEFAULT_FRAMING := [62.0, Vector3(-0.1, 0.085, -0.28)]
 ## Extra kit props in view, so the frames are not a bare lawn: [prop id, position, yaw].

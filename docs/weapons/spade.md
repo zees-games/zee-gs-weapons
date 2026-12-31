@@ -2,7 +2,7 @@
 
 ## Spade
 
-**Melee** `spade`. A wide, sweeping swing with good reach. Forgiving to aim when the target is moving. No picture yet, because the model currently renders with a missing (magenta) texture.
+**Melee** `spade`. A wide, sweeping swing with good reach. Forgiving to aim when the target is moving. No picture yet, because the model currently renders magenta (a fault in its texture).
 
 ### Specifications
 

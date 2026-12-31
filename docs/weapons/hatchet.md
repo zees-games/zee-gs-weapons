@@ -2,7 +2,7 @@
 
 ## Hatchet
 
-**Melee** `hatchet`. A slower chop that lands hard. Two hits finish most fights at close range. No picture yet, because the model currently renders with a missing (magenta) texture.
+**Melee** `hatchet`. A slower chop that lands hard. Two hits finish most fights at close range. No picture yet, because the model currently renders magenta (a fault in its texture).
 
 ### Specifications
 

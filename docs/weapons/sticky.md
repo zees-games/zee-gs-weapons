@@ -4,7 +4,7 @@
 
 <img src="../img/sticky.webp" width="100%" alt="Sticky Charge, studio render">
 
-**Grenade** `sticky`. Sticks to whatever it hits and goes off a little sooner than the frag, with a smaller, harder blast.
+**Grenade** `sticky`. Sticks to whatever it hits and goes off a little sooner than the frag, with a smaller, harder blast. There is no inspect GIF, because the sleeve distorts while the arm turns.
 
 ### Specifications
 
@@ -29,9 +29,6 @@ First-person view.
 <table>
 <tr>
 <td align="center"><img src="../media/sticky/attack.gif" width="100%" alt="Sticky Charge: attack"><br>Attack</td>
-<td align="center"><img src="../media/sticky/inspect.gif" width="100%" alt="Sticky Charge: inspect"><br>Inspect</td>
-</tr>
-<tr>
 <td align="center"><img src="../media/sticky/draw.gif" width="100%" alt="Sticky Charge: holster and draw"><br>Holster and draw</td>
 </tr>
 </table>

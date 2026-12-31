@@ -24,7 +24,7 @@ CLOSE_UP = 0.8
 # weapons that get no media: their models render with a missing (magenta) texture
 NO_MEDIA = ("charge_rifle", "hatchet", "mallet", "pickaxe", "spade")
 # single stills and GIFs that do not look good enough to publish (judged on contact sheets): (weapon, page file name)
-SKIP = ()
+SKIP = (("frag", "inspect"), ("sticky", "inspect"))  # the turned arm shows the open end of its sleeve
 FPS_IN = 10
 
 

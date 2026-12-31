@@ -2,7 +2,7 @@
 
 ## Pickaxe
 
-**Melee** `pickaxe`. The longest reach of the melee weapons, with a narrow arc. It rewards a precise swing from just out of range. No picture yet, because the model currently renders with a missing (magenta) texture.
+**Melee** `pickaxe`. The longest reach of the melee weapons, with a narrow arc. It rewards a precise swing from just out of range. No picture yet, because the model currently renders magenta (a fault in its texture).
 
 ### Specifications
 
