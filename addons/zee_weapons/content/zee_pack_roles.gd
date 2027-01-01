@@ -6,6 +6,7 @@ extends RefCounted
 ## A provider's defs with exactly one of [param tiers] tagged. [param overrides] (id -> tier) win over what the pack tags;
 ## a def with none joins [param melee] when tagged so, else [param fallback]. Bind it as a source Callable: zee builds
 ## the defs fresh on every rig, so the tag has to be given each time.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func tiered(types: Dictionary, provider: GDScript, tiers: Array, overrides: Dictionary, fallback: StringName = &"primary", melee: StringName = &"melee") -> Array[GSWeaponDef]:
 	var defs: Array[GSWeaponDef] = provider.call(&"weapon_defs", types)
 

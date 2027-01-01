@@ -27,6 +27,7 @@ static func art_of(provider: Script, defs_source: Callable) -> Array[ZeeWeaponAr
 
 ## A copy of the zee gun of the same slot under each def's id, dressed from the provider's `art_rows()` so a pack that ships a model shows it.
 ## A tier tag decides, else the slot (a default slot of 1 is melee, so tags win where a game tiers its packs). Built fresh, never read from the table: this runs while the table is built.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func stand_in_art(defs: Array, provider: Script) -> Array[ZeeWeaponArt]:
 	var out: Array[ZeeWeaponArt] = []
 	var rows: Dictionary = provider.call(&"art_rows") if provider.has_method(&"art_rows") else {}

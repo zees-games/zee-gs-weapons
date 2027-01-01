@@ -69,6 +69,7 @@ static func apply(art: ZeeWeaponArt, row: Dictionary) -> void:
 
 
 ## A row's declared sockets (model space, 3-number arrays or vectors) and hand fractions, where the mesh bounds would be measured.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _sockets(art: ZeeWeaponArt, row: Dictionary) -> void:
 	for key: String in ["grip_socket", "muzzle_socket", "support_grip"]:
 		var v: Variant = row.get(key)

@@ -91,6 +91,7 @@ static func drop_cache() -> void:
 
 ## Builds only the built-in arts [method ZeeWeaponPack.keep_only] keeps (every one when it is null), in [method ZeeWeaponIds.all] order.
 ## A built-in's builder is the static method named after its id, so a filtered game (zombie zone keeps fists) never builds the other 26.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func all() -> Array[ZeeWeaponArt]:
 	var out: Array[ZeeWeaponArt] = []
 

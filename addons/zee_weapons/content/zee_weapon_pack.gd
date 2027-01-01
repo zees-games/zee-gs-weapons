@@ -16,6 +16,7 @@ extends "zee_weapon_pack_close.gd"
 ## [param damage] is the damage-type table the weapons take their types from, so a game
 ## can harden armour or switch falloff off without editing a row here. Omitted, the
 ## pack's own is used.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func catalogue(damage: Dictionary = {}) -> GSWeaponCatalogue:
 	var types := damage if not damage.is_empty() else ZeeWeaponDamage.table()
 	var out := GSWeaponCatalogue.new()
@@ -57,6 +58,7 @@ const WEIGHTS := {
 
 
 ## [param profiled] false skips the cfg profiles (the Workshop export writes the builders' own numbers).
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func weapons(types: Dictionary = {}, profiled: bool = true) -> Array[GSWeaponDef]:
 	var t := types if not types.is_empty() else ZeeWeaponDamage.table()
 
@@ -91,6 +93,7 @@ static func keep_only(ids: Variant) -> void:
 	ZeeWeaponArtTable.drop_cache()
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _kept(own: Array[GSWeaponDef]) -> Array[GSWeaponDef]:
 	if _keep == null:
 		return own
@@ -117,6 +120,7 @@ static var errors: PackedStringArray = PackedStringArray()
 
 
 ## The weapon profile set; call [method GSProfileSet.clear_cache] when done.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func profile_set(layer: Variant = null) -> GSProfileSet:
 	return GSWeaponProfiles.overlay_set(ADDON, game, pack_cfg_root, base_roots, layer)
 
@@ -164,6 +168,7 @@ static func source_names() -> PackedStringArray:
 	return out
 
 
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func _with_sources(own: Array[GSWeaponDef], types: Dictionary) -> Array[GSWeaponDef]:
 	if _sources.is_empty():
 		return own
@@ -196,6 +201,7 @@ static func _with_sources(own: Array[GSWeaponDef], types: Dictionary) -> Array[G
 
 
 ## Weapons by id, for a module holding an id that needs the row.
+# hot-script: rules runs at load, on an event or for tools. Per-tick work here: WRITE IT IN RUST.
 static func table(types: Dictionary = {}) -> Dictionary:
 	var out: Dictionary = {}
 
