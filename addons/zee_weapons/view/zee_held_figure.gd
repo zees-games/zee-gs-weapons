@@ -28,6 +28,7 @@ func _built(_look_used: GSHumanoidLook) -> void:
 ## Draws [param id] in the right hand, or nothing for an empty id. [param switching] hides it mid-switch, as
 ## [ZeeWorldModel] does; [param reloading] is kept in [member reloading_now] for a game's [method _held_updated].
 ## Asked every frame and cheap: the model is only re-equipped when the id differs from what is drawn.
+# hot-script: hook the native view or weapon tick owns the frame; the script is for an override or a state change. Per-tick work here: WRITE IT IN RUST.
 func hold(id: StringName, switching: bool, reloading: bool = false) -> void:
 	GSSimRigHooks.zee_hold(self, id, switching, reloading)
 

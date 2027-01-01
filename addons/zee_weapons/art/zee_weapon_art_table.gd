@@ -460,6 +460,7 @@ static func attachment_art(id: StringName) -> Dictionary:
 
 ## Gives [param art] an optic socket at [param optic] and a muzzle socket at [param muzzle] (model space,
 ## measured off each mesh's top rail and barrel end); [constant Vector3.INF] leaves that mount without one.
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func _mounted(art: ZeeWeaponArt, optic: Vector3, muzzle: Vector3) -> ZeeWeaponArt:
 	if optic != Vector3.INF:
 		art.sockets[GSWeaponAttachment.MOUNT_OPTIC] = Transform3D(Basis.from_scale(OPTIC_SIZE), optic)
@@ -533,6 +534,7 @@ static func _posed(id: StringName, path: String, pose: StringName) -> ZeeWeaponA
 
 
 ## A melee weapon or a tool: points along +Y with the grip on the origin.
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func _melee(id: StringName, model: String) -> ZeeWeaponArt:
 	var art := ZeeWeaponArt.make(id, model)
 	art.model_forward = Vector3.UP

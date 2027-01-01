@@ -168,6 +168,7 @@ const KICK_PARAMS := {
 
 
 ## The builders' kick numbers as profile params: the defaults above, so a profile that sets none changes nothing.
+# hot-script: rules runs when a weapon, its art or its effects are built, picked or used. Per-tick work here: WRITE IT IN RUST.
 static func kick_defaults() -> Dictionary:
 	var base := ZeeWeaponPoseTunables.new()
 	var out := {}

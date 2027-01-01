@@ -14,5 +14,6 @@ func _init(host: Node3D) -> void:
 
 
 ## Idle meshes and lights.
+# hot-script: rules a readout for tests and reports. Per-tick work here: WRITE IT IN RUST.
 func count() -> int:
 	return _meshes.size() + _lights.size()

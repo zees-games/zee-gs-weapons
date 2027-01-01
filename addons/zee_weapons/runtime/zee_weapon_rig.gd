@@ -187,6 +187,7 @@ static func _art_for(def: GSWeaponDef) -> ZeeWeaponArt:
 ## One tick of one command: the arsenal, then the bash, then the picture.
 ## [param ctx] is optional; left null, one is built from the player through [GSWeaponPlayerBridge].
 ## The order is load-bearing: presentation first shows the previous tick, and a bash first can fire through a weapon being holstered.
+# hot-script: hook the native tick asks it only where a game overrides it. Per-tick work here: WRITE IT IN RUST.
 func simulate_tick(
 	command: GSWeaponCommand,
 	tick: int,

@@ -275,6 +275,7 @@ static func class_for(id: StringName, kind: StringName) -> StringName:
 
 ## The stream to play for [param id] using [param kind]: an override if a game set one,
 ## otherwise the class's bake.
+# hot-script: rules runs when a sound is baked, placed or started. Per-tick work here: WRITE IT IN RUST.
 static func stream_for(id: StringName, kind: StringName) -> AudioStream:
 	return GSSimRigHooks.zee_stream(id, kind)
 

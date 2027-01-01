@@ -45,5 +45,6 @@ func setup(send_bus: StringName) -> bool:
 
 
 ## Plays a shot of [param weapon_class] at [param at], heard from [param listener]; false when it could not, and the caller plays its single sound.
+# hot-script: hook the native view or weapon tick owns the frame; the script is for an override or a state change. Per-tick work here: WRITE IT IN RUST.
 func fire(weapon_class: StringName, at: Vector3, listener: Vector3) -> bool:
 	return GSSimRigHooks.zee_layer_fire(self, weapon_class, at, listener)
