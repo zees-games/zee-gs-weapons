@@ -159,6 +159,7 @@ static func lens_scale(camera: float, hands: float) -> float:
 
 
 ## Whether the carrier is sprinting: the weapon lowers and swings to the side, blended in and out by gs-sim.
+# hot-script: hook the stock sprint is native; asked only for an override. Per-tick work here: WRITE IT IN RUST.
 func set_sprinting(on: bool) -> void:
 	_sprinting = on
 

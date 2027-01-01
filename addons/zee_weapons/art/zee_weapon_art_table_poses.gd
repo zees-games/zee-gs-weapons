@@ -36,6 +36,7 @@ static func pose_rotation(pose: StringName) -> Vector3:  # hot-script: rules run
 
 ## How much bigger than life a weapon is drawn in a person's hand, by pose, as a share of the figure's own hand scale
 ## (`GSHumanoidFigure.held_scale`, which makes a pistol visible in a fist): a pistol needs all of it, a long gun would be a plank.
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 static func pose_world_factor(pose: StringName) -> float:
 	return GSSimRigHooks.zee_world_factor(pose)
 

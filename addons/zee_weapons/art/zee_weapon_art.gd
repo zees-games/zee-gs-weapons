@@ -325,6 +325,7 @@ func with_overrides(row: Variant) -> ZeeWeaponArt:
 	return ClassDB.class_call_static(&"GSSimRigHooks", &"art_overrides", self, row)
 
 
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func view_transform() -> Transform3D:
 	return GSSimRigHooks.art_hold(self, "view", true)
 
@@ -347,6 +348,7 @@ func world_transform() -> Transform3D:
 
 
 ## The first-person transform at full aim.
+# hot-script: hook asked only for a subclass that overrides it. Per-tick work here: WRITE IT IN RUST.
 func aim_transform() -> Transform3D:
 	return GSSimRigHooks.art_hold(self, "aim", true)
 
