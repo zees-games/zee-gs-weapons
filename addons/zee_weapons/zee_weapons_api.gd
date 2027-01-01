@@ -70,5 +70,9 @@ extends RefCounted
 ## `reload.part`, in the holder's hand and a watcher's.
 ## 24: [method ZeeWeaponFinish.reflectance], [method ZeeWeaponFinish.black_surfaces] and [method ZeeWeaponFinish.lift_black]; [ZeeModelCache]
 ## lifts a model's black surfaces (near-black albedo on full metal) as it first hands it out.
-const LEVEL := 24
-const OLDEST := 1
+## 25: Gone with the move into GameSpice Sim (needs 1129): zee_sight_native and zee_view_lights; the per-gun lookups of
+## ZeeAdsRules, ZeeAttachmentArt.socket_name, ZeeShotFx.impact_kind and takes_marks, ZeeShotLayers.probe,
+## ZeeWeaponPose.set_reload_release, ZeeWeaponSound.far_stream, far_for and mode_click_for, ZeeWorldModel.swing, throw
+## and muzzle_direction.
+const LEVEL := 25
+const OLDEST := 25
