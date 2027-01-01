@@ -1,26 +1,4 @@
 # gd-native
 # Baselines only shrink: scripts/<gate> --update lowers or drops entries and refuses to add.
 addons/zee_weapons/art/zee_art_provider.gd::tick_rate::hot_gdscript	1
-addons/zee_weapons/runtime/zee_weapon_rig.gd::_show_fitting::hot_gdscript	18
 addons/zee_weapons/view/zee_belt_feed.gd::step::hot_gdscript	1
-addons/zee_weapons/view/zee_charge_fx.gd::_process::hot_gdscript	1
-addons/zee_weapons/view/zee_charge_fx.gd::advance::hot_gdscript	5
-addons/zee_weapons/view/zee_shot_fx.gd::_process::hot_gdscript	1
-addons/zee_weapons/view/zee_shot_fx.gd::advance::hot_gdscript	10
-addons/zee_weapons/view/zee_view_model.gd::_apply_hands_lens::hot_gdscript	1
-addons/zee_weapons/view/zee_view_model.gd::_default_reload_keys::hot_gdscript	1
-addons/zee_weapons/view/zee_view_model.gd::_end_sequence::hot_gdscript	16
-addons/zee_weapons/view/zee_view_model.gd::_process::hot_gdscript	1
-addons/zee_weapons/view/zee_view_model.gd::arms_hidden_by_scope::hot_gdscript	1
-addons/zee_weapons/view/zee_view_model.gd::scope_arms_hide_at::hot_gdscript	3
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_end::hot_gdscript	20
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_let_gate_go::hot_gdscript	9
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_paths::hot_gdscript	6
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_play_tick::hot_gdscript	33
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_ready_to_build::hot_gdscript	11
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_request_models::hot_gdscript	7
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_step_job::hot_gdscript	12
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_take::hot_gdscript	5
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_tick::hot_gdscript	31
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_timed_build::hot_gdscript	7
-addons/zee_weapons/view/zee_weapon_view_warm.gd::_to_play::hot_gdscript	10
