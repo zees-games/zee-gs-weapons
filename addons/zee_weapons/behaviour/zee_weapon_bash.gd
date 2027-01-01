@@ -75,7 +75,7 @@ static func can_bash(weapon: GSWeaponDef) -> bool:
 	return weapon.param_float(&"bash_damage", 0.0) > 0.0
 
 
-func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:
+func _use(ctx: GSWeaponContext) -> GSWeaponOutcome:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	return GSSimWeaponUse.new().bash(self, ctx)
 
 

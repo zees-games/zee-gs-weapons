@@ -154,7 +154,7 @@ func _exit_tree() -> void:
 
 
 ## Hides every pooled muzzle flash: a weapon switch, death, a respawn.
-func stop_flashes() -> void:
+func stop_flashes() -> void:  # hot-script: rules not on a traced tick path (events, setup or a script override). Per-tick work here: WRITE IT IN RUST.
 	for flash: Variant in _pack_flashes.values():
 		if flash != null and is_instance_valid(flash) and (flash as Node).has_method("stop"):
 			(flash as Node).call("stop")
