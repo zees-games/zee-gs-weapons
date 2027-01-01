@@ -293,6 +293,7 @@ extends Resource
 @export var attachments: Array[Dictionary] = []
 
 
+# hot-script: rules runs once at load or setup: art table builder. Per-tick work here: WRITE IT IN RUST.
 static func make(p_id: StringName, p_model: String = "") -> ZeeWeaponArt:
 	var art := ZeeWeaponArt.new()
 	art.id = p_id
@@ -309,6 +310,7 @@ func with_attachment(
 
 
 ## Sets the magazine and returns self.
+# hot-script: rules runs once at load or setup: art table builder. Per-tick work here: WRITE IT IN RUST.
 func with_magazine(path: String, offset: Vector3 = Vector3.ZERO) -> ZeeWeaponArt:
 	magazine_path = path
 	magazine_offset = offset

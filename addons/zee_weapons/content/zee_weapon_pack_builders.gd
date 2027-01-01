@@ -14,11 +14,13 @@ const MELEE := "res://addons/gs_weapon/behaviour/gs_weapon_melee.gd"
 
 
 ## Ticks between uses for a weapon quoted in rounds per minute.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func rpm_ticks(rpm: float) -> int:
 	return maxi(1, int(round(60.0 / rpm * float(TICK_RATE))))
 
 
 ## Ticks for a duration quoted in seconds.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func sec_ticks(seconds: float) -> int:
 	return maxi(0, int(round(seconds * float(TICK_RATE))))
 
@@ -29,6 +31,7 @@ const BURST_SELECTOR: Array[StringName] = [&"machine_pistol", &"smg", &"carbine"
 
 
 ## The fields every blaster shares. Hitscan unless the caller changes it.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func _gun(
 	id: StringName,
 	name: String,
@@ -102,6 +105,7 @@ static func _melee(
 
 
 ## The fields both grenades share.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func _thrown(
 	t: Dictionary, id: StringName, name: String, fuse_seconds: float
 ) -> GSWeaponDef:
@@ -141,6 +145,7 @@ static func _thrown(
 	return def
 
 
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func _ballistics(
 	t: Dictionary, damage: float, type: StringName = ZeeWeaponIds.DAMAGE_DART
 ) -> GSWeaponBallistics:
@@ -155,7 +160,7 @@ static func _ballistics(
 ## Flight of a simulated bullet: muzzle velocity (m/s), drag, damage falloff start (m) and
 ## floor, penetration (m of soft material), tracer interval and bullet mass (kg). A game that
 ## leaves sv_ballistics off still sees hitscan; this only fills the profile fields.
-static func flight(
+static func flight(  # hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 	b: GSWeaponBallistics, velocity: float, drag: float, falloff_start: float,
 	falloff_min: float, penetration: float, tracer: int, mass: float
 ) -> void:

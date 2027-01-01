@@ -11,6 +11,7 @@ const SIGHT_RELIEF := 0.32
 const AUTHORED_DEPTH := 0.55
 
 ## Applies [param row] to [param art]; a row with no readable model changes nothing.
+# hot-script: rules runs once at load or setup: stand-in art. Per-tick work here: WRITE IT IN RUST.
 static func apply(art: ZeeWeaponArt, row: Dictionary) -> void:
 	var model := str(row.get("model", ""))
 	if model == "" or not (ResourceLoader.exists(model) or FileAccess.file_exists(model)):

@@ -7,7 +7,7 @@ extends "zee_weapon_art_table_paths.gd"
 ## Where a weapon of each pose sits relative to the camera: lower, further out and smaller than a real one. At a 90-degree vertical field of view the
 ## world at 0.5 m is a metre tall, so a 0.7 m rifle at life size fills two thirds of the screen. Games draw the view model at a narrower field of view;
 ## one camera cannot, so the weapon is shrunk to the same angular size instead ([method pose_scale] is the other half of the decision).
-static func pose_offset(pose: StringName) -> Vector3:
+static func pose_offset(pose: StringName) -> Vector3:  # hot-script: rules runs once at load or setup: art table builder. Per-tick work here: WRITE IT IN RUST.
 	match pose:
 		POSE_PISTOL:
 			return Vector3(0.15, -0.20, -0.34)
@@ -24,7 +24,7 @@ static func pose_offset(pose: StringName) -> Vector3:
 ## How a blaster of each pose is turned at the hip, in degrees (pitch, yaw, roll) in the model's own space (it points -Z): yaw positive brings the muzzle
 ## toward the crosshair, roll positive cants the right side up toward the eye. Pointed straight down the view, a weapon shows the camera its back face and
 ## a sliver of its left side, a stub in the corner; the cant turns the detailed right side to the eye, which takes about thirty degrees at this distance.
-static func pose_rotation(pose: StringName) -> Vector3:
+static func pose_rotation(pose: StringName) -> Vector3:  # hot-script: rules runs once at load or setup: art table builder. Per-tick work here: WRITE IT IN RUST.
 	match pose:
 		POSE_PISTOL:
 			return Vector3(0.0, 8.0, 22.0)
@@ -70,7 +70,7 @@ static func sprint_world(pose: StringName) -> Array:
 ## How much a weapon of each pose is shrunk to stand in for a narrower field of view: roughly half, because a weapon at life size half a metre
 ## from a 90-degree camera spans most of the screen and reads as enormous. Halving it puts a rifle at about a third of the screen height, where
 ## this genre has settled; a heavy weapon is shrunk a little further because it is longer to begin with.
-static func pose_scale(pose: StringName) -> float:
+static func pose_scale(pose: StringName) -> float:  # hot-script: rules runs once at load or setup: art table builder. Per-tick work here: WRITE IT IN RUST.
 	match pose:
 		POSE_PISTOL:
 			return 0.72
@@ -102,6 +102,7 @@ static func reload_keys(pose: StringName) -> Array:
 
 
 ## How much a weapon of each pose sways, before its own [member ZeeWeaponArt.weight].
+# hot-script: rules runs once at load or setup: art table builder. Per-tick work here: WRITE IT IN RUST.
 static func pose_weight(pose: StringName) -> float:
 	match pose:
 		POSE_PISTOL:

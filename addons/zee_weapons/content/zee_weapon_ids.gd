@@ -152,7 +152,7 @@ const STICKY := &"sticky"
 ## dictionary the constants index into — makes every call site one lookup longer to
 ## read. The self-test asserts this list and the catalogue agree, which is the check
 ## that catches an id added to one and not the other.
-static func all() -> Array[StringName]:
+static func all() -> Array[StringName]:  # hot-script: rules runs once at load or setup: and tools. Per-tick work here: WRITE IT IN RUST.
 	return [
 		FISTS, KNIFE, SHIV, HATCHET, MALLET, PICKAXE, SPADE,
 		PISTOL, REVOLVER, MACHINE_PISTOL, DERRINGER,

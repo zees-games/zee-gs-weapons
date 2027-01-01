@@ -8,6 +8,7 @@ extends "zee_weapon_pack_builders.gd"
 
 ## Always carried, so a player is never holding nothing — after a drop, during a
 ## respawn, in a mode with no loadout.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func fists(t: Dictionary = {}) -> GSWeaponDef:
 	return _melee(
 		t, ZeeWeaponIds.FISTS, "Fists", 22.0, 1.6, rpm_ticks(120.0), 30.0, 3
@@ -16,6 +17,7 @@ static func fists(t: Dictionary = {}) -> GSWeaponDef:
 
 ## The fastest weapon in the pack, and the only one that can out-trade a sidearm inside
 ## two metres.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func knife(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _melee(
 		t, ZeeWeaponIds.KNIFE, "Knife", 45.0, 1.9, rpm_ticks(150.0), 24.0, 3
@@ -26,6 +28,7 @@ static func knife(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## Faster still and weaker: the weapon for finishing rather than for starting.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func shiv(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _melee(
 		t, ZeeWeaponIds.SHIV, "Shiv", 34.0, 1.8, rpm_ticks(190.0), 20.0, 2
@@ -35,6 +38,7 @@ static func shiv(t: Dictionary = {}) -> GSWeaponDef:
 	return def
 
 
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func hatchet(t: Dictionary = {}) -> GSWeaponDef:
 	return _melee(
 		t, ZeeWeaponIds.HATCHET, "Hatchet", 62.0, 2.0, rpm_ticks(80.0), 40.0, 4
@@ -42,6 +46,7 @@ static func hatchet(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## The hardest single hit in the pack, and the slowest. A miss costs a second.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func mallet(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _melee(
 		t, ZeeWeaponIds.MALLET, "Mallet", 85.0, 1.9, rpm_ticks(55.0), 50.0, 5
@@ -54,6 +59,7 @@ static func mallet(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## The longest reach of anything without a barrel.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func pickaxe(t: Dictionary = {}) -> GSWeaponDef:
 	return _melee(
 		t, ZeeWeaponIds.PICKAXE, "Pickaxe", 68.0, 2.4, rpm_ticks(70.0), 26.0, 3
@@ -62,6 +68,7 @@ static func pickaxe(t: Dictionary = {}) -> GSWeaponDef:
 
 ## The widest arc: five rays across fifty-five degrees, so it is the one that reliably
 ## catches somebody strafing past.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func spade(t: Dictionary = {}) -> GSWeaponDef:
 	return _melee(
 		t, ZeeWeaponIds.SPADE, "Spade", 56.0, 2.3, rpm_ticks(85.0), 55.0, 5
@@ -72,6 +79,7 @@ static func spade(t: Dictionary = {}) -> GSWeaponDef:
 
 ## The one everybody starts with. Never runs out, always loses a fair fight — which is
 ## what makes picking something up worth doing.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func pistol(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.PISTOL, "Dart Pistol", ZeeWeaponIds.SLOT_SIDEARM,
@@ -101,6 +109,7 @@ static func pistol(t: Dictionary = {}) -> GSWeaponDef:
 
 ## Six shots that each hurt, and a reload that takes as long as a fight. The sidearm for
 ## somebody who expects to hit.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func revolver(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.REVOLVER, "Revolver", ZeeWeaponIds.SLOT_SIDEARM,
@@ -131,6 +140,7 @@ static func revolver(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## Quiet, and the only automatic weapon that fits in the sidearm slot.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func machine_pistol(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.MACHINE_PISTOL, "Machine Pistol", ZeeWeaponIds.SLOT_SIDEARM,
@@ -163,6 +173,7 @@ static func machine_pistol(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## Two shots, both of them enormous, and nothing at range. The last-resort weapon.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func derringer(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.DERRINGER, "Derringer", ZeeWeaponIds.SLOT_SIDEARM,

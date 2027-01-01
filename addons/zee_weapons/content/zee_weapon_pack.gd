@@ -208,6 +208,7 @@ static func table(types: Dictionary = {}) -> Dictionary:
 # --- Primaries --------------------------------------------------------------
 
 ## Fast, light, and out of its depth past thirty metres.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func smg(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.SMG, "SMG", ZeeWeaponIds.SLOT_PRIMARY,
@@ -240,6 +241,7 @@ static func smg(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## The rifle you take when you do not know what the fight is going to be.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func carbine(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.CARBINE, "Carbine", ZeeWeaponIds.SLOT_PRIMARY,
@@ -272,6 +274,7 @@ static func carbine(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## The all-rounder, and the one every other primary is balanced against.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func rifle(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.RIFLE, "Assault Rifle", ZeeWeaponIds.SLOT_PRIMARY,
@@ -304,6 +307,7 @@ static func rifle(t: Dictionary = {}) -> GSWeaponDef:
 
 ## Accurate while moving, in a pack where nothing else is. The weapon for a player who
 ## refuses to stand still.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func bullpup(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.BULLPUP, "Bullpup", ZeeWeaponIds.SLOT_PRIMARY,
@@ -336,6 +340,7 @@ static func bullpup(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## Semi-automatic and hard-hitting: two taps at any range, if you can land two taps.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func battle_rifle(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.BATTLE_RIFLE, "Battle Rifle", ZeeWeaponIds.SLOT_PRIMARY,
@@ -405,7 +410,7 @@ static func burst_rifle(t: Dictionary = {}) -> GSWeaponDef:
 ## [b]A fixed pattern, not a hashed one.[/b] A shotgun whose pellets land somewhere
 ## different every time is a weapon nobody can learn the range of, and "I hit them and
 ## nothing happened" is the complaint it generates.
-static func shotgun(t: Dictionary = {}) -> GSWeaponDef:
+static func shotgun(t: Dictionary = {}) -> GSWeaponDef:  # hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 	var def := _gun(
 		ZeeWeaponIds.SHOTGUN, "Shotgun", ZeeWeaponIds.SLOT_PRIMARY,
 		GSWeaponDef.Fire.SEMI, rpm_ticks(75.0)
@@ -438,6 +443,7 @@ static func shotgun(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## Automatic, fed from a drum, and weaker per shell. Volume instead of a single answer.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func drum_shotgun(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.DRUM_SHOTGUN, "Drum Shotgun", ZeeWeaponIds.SLOT_PRIMARY,
@@ -468,6 +474,7 @@ static func drum_shotgun(t: Dictionary = {}) -> GSWeaponDef:
 
 
 ## Semi-automatic, scoped, and the answer to a rooftop that is not a sniper rifle.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func marksman(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.MARKSMAN, "Marksman Rifle", ZeeWeaponIds.SLOT_PRIMARY,
@@ -501,6 +508,7 @@ static func marksman(t: Dictionary = {}) -> GSWeaponDef:
 # --- Heavies ----------------------------------------------------------------
 
 ## One shot, most of a player, and a second and a half before the next one.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func sniper(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.SNIPER, "Sniper Rifle", ZeeWeaponIds.SLOT_HEAVY,
@@ -538,7 +546,7 @@ static func sniper(t: Dictionary = {}) -> GSWeaponDef:
 ## straight from the reserve", which is exactly what a belt is, and it means the weapon
 ## has no reload animation and no reload pause — the trade being that when the belt is
 ## gone, it is gone until somebody finds more.
-static func minigun(t: Dictionary = {}) -> GSWeaponDef:
+static func minigun(t: Dictionary = {}) -> GSWeaponDef:  # hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 	var def := _gun(
 		ZeeWeaponIds.MINIGUN, "Minigun", ZeeWeaponIds.SLOT_HEAVY,
 		GSWeaponDef.Fire.AUTO, rpm_ticks(1100.0)
@@ -575,7 +583,7 @@ static func minigun(t: Dictionary = {}) -> GSWeaponDef:
 ## Low direct damage, high splash. The interesting part of a launcher is what it does to
 ## the floor, and a launcher that kills on a direct hit is a hitscan weapon with travel
 ## time.
-static func launcher(t: Dictionary = {}) -> GSWeaponDef:
+static func launcher(t: Dictionary = {}) -> GSWeaponDef:  # hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 	var def := _gun(
 		ZeeWeaponIds.LAUNCHER, "Launcher", ZeeWeaponIds.SLOT_HEAVY,
 		GSWeaponDef.Fire.SEMI, rpm_ticks(70.0)
@@ -619,6 +627,7 @@ static func launcher(t: Dictionary = {}) -> GSWeaponDef:
 
 ## Damage while it is held on a target, and nothing at all for a flick. The only weapon
 ## in the pack that rewards tracking rather than aim.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func beamer(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _gun(
 		ZeeWeaponIds.BEAMER, "Beamer", ZeeWeaponIds.SLOT_HEAVY,
@@ -659,7 +668,7 @@ static func beamer(t: Dictionary = {}) -> GSWeaponDef:
 ## [b]Refuses to release below a third of a charge[/b], which the bow deliberately does
 ## not: a bow's weak shot is a real option, and a charge rifle spamming minimum-power
 ## shots would just be a bad automatic weapon.
-static func charge_rifle(t: Dictionary = {}) -> GSWeaponDef:
+static func charge_rifle(t: Dictionary = {}) -> GSWeaponDef:  # hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 	var def := _gun(
 		ZeeWeaponIds.CHARGE_RIFLE, "Charge Rifle", ZeeWeaponIds.SLOT_HEAVY,
 		GSWeaponDef.Fire.CHARGE, rpm_ticks(90.0)
@@ -703,6 +712,7 @@ static func charge_rifle(t: Dictionary = {}) -> GSWeaponDef:
 # your hand is one with no downside to holding.
 
 ## Explodes on a fuse, wherever it has rolled to.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func frag(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _thrown(t, ZeeWeaponIds.FRAG, "Frag Grenade", 3.0)
 	var b := def.tuning as GSWeaponBallistics
@@ -716,6 +726,7 @@ static func frag(t: Dictionary = {}) -> GSWeaponDef:
 
 ## Sticks where it lands, so it is thrown at a place rather than at a person. A shorter
 ## fuse, because it cannot be kicked away from where it stuck.
+# hot-script: rules runs once at load or setup: definition builder, reached only from ZeeWeaponPack.weapons. Per-tick work here: WRITE IT IN RUST.
 static func sticky(t: Dictionary = {}) -> GSWeaponDef:
 	var def := _thrown(t, ZeeWeaponIds.STICKY, "Sticky Charge", 2.2)
 	var b := def.tuning as GSWeaponBallistics

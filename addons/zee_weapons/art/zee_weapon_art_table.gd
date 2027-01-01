@@ -173,6 +173,7 @@ static func fists() -> ZeeWeaponArt:
 	return art
 
 
+# hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 static func knife() -> ZeeWeaponArt:
 	return _melee(ZeeWeaponIds.KNIFE, MELEE + "knife_sharp.glb")
 
@@ -217,6 +218,7 @@ static func spade() -> ZeeWeaponArt:
 
 # Sidearms
 
+# hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 static func pistol() -> ZeeWeaponArt:
 	var art := _gun(ZeeWeaponIds.PISTOL, "pistol", POSE_PISTOL).with_magazine(
 		GUNS + "pistol_magazine.glb", Vector3(0.0, -0.0504, 0.1522)
@@ -264,6 +266,7 @@ static func carbine() -> ZeeWeaponArt:
 	return _mounted(art, Vector3(0.0, 0.069, -0.04), Vector3(0.0, 0.033, -0.33))
 
 
+# hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 static func rifle() -> ZeeWeaponArt:
 	var art := _gun(ZeeWeaponIds.RIFLE, "rifle", POSE_RIFLE).with_magazine(
 		GUNS + "rifle_magazine.glb", Vector3(0.0, -0.078, 0.011)
@@ -381,6 +384,7 @@ static func minigun() -> ZeeWeaponArt:
 
 ## A shoulder-fired recoilless tube (art-src/guns): loaded at the muzzle, so nothing in the mesh
 ## stands in the bore that the round being carried in would have to pass through.
+# hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 static func launcher() -> ZeeWeaponArt:
 	var art := _gun(ZeeWeaponIds.LAUNCHER, "launcher", POSE_HEAVY)
 	art.weight = 1.6
@@ -429,6 +433,7 @@ static func charge_rifle() -> ZeeWeaponArt:
 # The grenades stand on their base with the origin at the bottom, the same as the melee
 # tools, so they take the same forward axis.
 
+# hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 static func frag() -> ZeeWeaponArt:
 	# The pack's own pineapple (art-src/guns/grenades.py): the kit's grenade-a read as a lantern.
 	return _thrown(ZeeWeaponIds.FRAG, GUNS + "frag.glb")
@@ -474,7 +479,7 @@ static func _mounted(art: ZeeWeaponArt, optic: Vector3, muzzle: Vector3) -> ZeeW
 ## marker on +Z settled it: the marker is on the stock of all eighteen (docs/history.md).
 ## A gun fed by hand: [param path] is the round the support hand carries in, delivered at
 ## [param offset] (model space). Nothing drops out and nothing shows at rest.
-static func _loose(art: ZeeWeaponArt, path: String, offset: Vector3) -> ZeeWeaponArt:
+static func _loose(art: ZeeWeaponArt, path: String, offset: Vector3) -> ZeeWeaponArt:  # hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 	var _with := art.with_magazine(path, offset)
 	art.magazine_loose = true
 	return art
@@ -483,7 +488,7 @@ static func _loose(art: ZeeWeaponArt, path: String, offset: Vector3) -> ZeeWeapo
 ## A gun fed by hand from somewhere in sight: [param from] (model space, from the seat) is where
 ## each round's push starts, [param count] rounds, drawn at [param scale] (a real round at half
 ## size is a few pixels in a fist).
-static func _fed(art: ZeeWeaponArt, from: Vector3, count: int, scale: float) -> ZeeWeaponArt:
+static func _fed(art: ZeeWeaponArt, from: Vector3, count: int, scale: float) -> ZeeWeaponArt:  # hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 	art.load_from = from
 	art.load_count = count
 	art.magazine_scale = scale
@@ -503,12 +508,14 @@ static func _tube(art: ZeeWeaponArt) -> ZeeWeaponArt:
 
 
 ## A real-world gun from [constant GUNS]: placed like a blaster (the same poses, the same -Z muzzle).
+# hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 static func _gun(id: StringName, model: String, pose: StringName) -> ZeeWeaponArt:
 	var art := _posed(id, GUNS + model + ".glb", pose)
 	art.ejects = true
 	return art
 
 
+# hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 static func _posed(id: StringName, path: String, pose: StringName) -> ZeeWeaponArt:
 	var art := ZeeWeaponArt.make(id, path)
 	art.model_forward = Vector3.FORWARD
@@ -552,6 +559,7 @@ static func _melee(id: StringName, model: String) -> ZeeWeaponArt:
 	return art
 
 
+# hot-script: rules runs once at load or setup: row builder, runs only when the art table is built. Per-tick work here: WRITE IT IN RUST.
 static func _thrown(id: StringName, model: String) -> ZeeWeaponArt:
 	var art := ZeeWeaponArt.make(id, model)
 	art.model_forward = Vector3.UP

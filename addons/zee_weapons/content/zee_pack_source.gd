@@ -17,6 +17,7 @@ static func unregister(source: StringName) -> void:
 
 
 ## The pack's art: its `weapon_art()` when it has one, else stand-in art for each of [param defs_source]'s defs.
+# hot-script: rules runs once at load or setup: pack art lookup. Per-tick work here: WRITE IT IN RUST.
 static func art_of(provider: Script, defs_source: Callable) -> Array[ZeeWeaponArt]:
 	if provider.has_method(&"weapon_art"):
 		return provider.call(&"weapon_art")
@@ -39,6 +40,7 @@ static func stand_in_art(defs: Array, provider: Script) -> Array[ZeeWeaponArt]:
 	return out
 
 
+# hot-script: rules runs once at load or setup: pack art lookup. Per-tick work here: WRITE IT IN RUST.
 static func _base_for(def: GSWeaponDef) -> ZeeWeaponArt:
 	if def.tags.has(&"sidearm"):
 		return ZeeWeaponArtTable.pistol()

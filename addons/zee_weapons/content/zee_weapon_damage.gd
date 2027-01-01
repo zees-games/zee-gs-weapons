@@ -23,7 +23,7 @@ const CHANNEL := "zee.damage"
 ## punishes cross-map plinking, and a floor of 0.6 means a long shot is worth taking and
 ## is not worth spamming. A floor of zero would be the same weapon with a hard range
 ## limit nobody can see, which players read as the gun being broken.
-static func dart() -> GSDamageType:
+static func dart() -> GSDamageType:  # hot-script: rules runs once at load or setup: pack builders and weapon definitions. Per-tick work here: WRITE IT IN RUST.
 	var type := GSDamageType.make(ZeeWeaponIds.DAMAGE_DART, "Dart")
 	type.armour_share = 0.5
 	type.armour_wear = 1.0
@@ -37,6 +37,7 @@ static func dart() -> GSDamageType:
 
 
 ## Explosions: the launcher, the rocket, both grenades.
+# hot-script: rules runs once at load or setup: pack builders and weapon definitions. Per-tick work here: WRITE IT IN RUST.
 static func blast() -> GSDamageType:
 	var type := GSDamageType.make(ZeeWeaponIds.DAMAGE_BLAST, "Blast")
 	type.armour_share = 0.75
@@ -58,7 +59,7 @@ static func blast() -> GSDamageType:
 ## [b]Armour barely helps and there is no falloff[/b], because a melee weapon already
 ## has the shortest range in the game and taking damage off it for distance would be
 ## charging it twice for the same weakness.
-static func strike() -> GSDamageType:
+static func strike() -> GSDamageType:  # hot-script: rules runs once at load or setup: pack builders and weapon definitions. Per-tick work here: WRITE IT IN RUST.
 	var type := GSDamageType.make(ZeeWeaponIds.DAMAGE_STRIKE, "Strike")
 	type.armour_share = 0.15
 	type.armour_wear = 0.5
@@ -71,7 +72,7 @@ static func strike() -> GSDamageType:
 ## Shares the dart's armour behaviour and has no falloff at all: a beam that weakened
 ## with distance would be a beam whose damage depends on a number the player cannot see,
 ## and the beam's whole cost is already that it has to be held on a target.
-static func energy() -> GSDamageType:
+static func energy() -> GSDamageType:  # hot-script: rules runs once at load or setup: pack builders and weapon definitions. Per-tick work here: WRITE IT IN RUST.
 	var type := GSDamageType.make(ZeeWeaponIds.DAMAGE_ENERGY, "Energy")
 	type.armour_share = 0.5
 	type.armour_wear = 2.0
@@ -82,7 +83,7 @@ static func energy() -> GSDamageType:
 ## Every type, keyed by id, built once.
 ##
 ## What [method ZeeWeaponPack.catalogue] takes, and what a game overrides an entry of.
-static func table() -> Dictionary:
+static func table() -> Dictionary:  # hot-script: rules runs once at load or setup: pack builders and weapon definitions. Per-tick work here: WRITE IT IN RUST.
 	return {
 		ZeeWeaponIds.DAMAGE_DART: dart(),
 		ZeeWeaponIds.DAMAGE_BLAST: blast(),
@@ -101,7 +102,7 @@ static func all() -> Array[GSDamageType]:
 ## [b]A missing type is a warning rather than a failure.[/b] A game that supplies three
 ## of the four has made a mistake worth hearing about, and refusing to build the
 ## catalogue over it would mean a game cannot adopt the pack one damage type at a time.
-static func from(table_in: Dictionary, id: StringName) -> GSDamageType:
+static func from(table_in: Dictionary, id: StringName) -> GSDamageType:  # hot-script: rules runs once at load or setup: pack builders and weapon definitions. Per-tick work here: WRITE IT IN RUST.
 	var found: Variant = table_in.get(id, null)
 
 	if found is GSDamageType:
